@@ -2,6 +2,17 @@
 
 Every published record is an independent static Eleventy page. Visitors can open its URL directly. Listing pages, search and related links provide additional ways to reach it. None of the public templates require an authoring token, a login or a running content-tools server.
 
+## Set a site up in one step
+
+From the website root, with the package installed as a development dependency:
+
+```sh
+content-tools install --site . --site-url https://www.example.org --dry-run --json
+content-tools install --site . --site-url https://www.example.org --json
+```
+
+The first line only reports. The result lists `created` files, `changed` files (each with what changed), `kept` files that were already there, and `notes` for what the command leaves to you. It writes `content-tools.config.json`, `tools/editorial/plugin.mjs`, a data file and a list page for each of News, Events and Blog (`--collections news,events` chooses, `--no-landing` skips the list pages, and a site that already has a page for a collection keeps it), and the templates `init-frontend` copies. It makes two edits: it imports the plugin in `eleventy.config.js` and adds it to a `const plugins = [...]` list, and it adds `.content-tools/` to `.gitignore`. An existing file is never replaced, and a second run changes nothing. A config of another shape is not edited: the notes say the two lines to add. Without `--site-url` the config gets `https://example.test` and a note says to set the real address, because the feeds need one.
+
 ## Install reusable starting templates
 
 From the website root:

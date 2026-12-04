@@ -19,6 +19,7 @@
     "./products": "./src/products.mjs",
     "./authoring": "./src/authoring.mjs",
     "./frontend": "./src/frontend.mjs",
+    "./install": "./src/install.mjs",
     "./samples": "./src/samples.mjs"
   },
   "files": [

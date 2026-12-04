@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { repo } from './helpers.mjs';
+import { loadConfig } from '../src/core/config.mjs';
+import { saveRecord } from '../src/core/records.mjs';
+import { installSite, addPluginToConfig } from '../src/install.mjs';
+
+const siteConfig = `import filters from './tools/filters.mjs';
+const plugins = [filters];
+export default function (eleventyConfig) {
+  eleventyConfig.addPassthroughCopy({ 'src/assets': 'assets' });
+  const site = { edit: false };
+  for (const plugin of plugins) plugin(eleventyConfig, site);
+  return { dir: { input: 'src', output: 'dist' }, templateFormats: ['md', 'njk', '11ty.js'], markdownTemplateEngine: false };
+}
+`;
+async function site(t, files = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'content-tools-install-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'node_modules/@11ty'), { recursive: true });
+  await symlink(repo, join(root, 'node_modules/11ty-content-tools'), 'dir');
+  await symlink(join(repo, 'node_modules/@11ty/eleventy'), join(root, 'node_modules/@11ty/eleventy'), 'dir');
+  const all = { 'package.json': JSON.stringify({ name: 'demo-site', type: 'module', devDependencies: { '11ty-content-tools': 'file:x' } }), 'eleventy.config.js': siteConfig,
+    'tools/filters.mjs': 'export default () => {};\n', 'src/index.njk': '---\npermalink: /\n---\nHome\n', ...files };
+  for (const [path, text] of Object.entries(all)) { await mkdir(join(root, path, '..'), { recursive: true }); await writeFile(join(root, path), text); }
+  return root;
+}
+const tree = async root => (await readdir(root, { recursive: true })).filter(name => !name.startsWith('node_modules') && !name.startsWith('dist')).sort();
+
+test('a dry run says what would be added and changed and writes nothing', async t => {
+  const root = await site(t);
+  const before = await tree(root);
+  const plan = await installSite(root, { dryRun: true });
+  assert.equal(plan.dryRun, true);
+  for (const path of ['content-tools.config.json', 'tools/editorial/plugin.mjs', 'src/news/news.11tydata.js', 'src/events/events.11tydata.js', 'src/blog/blog.11tydata.js', 'src/news/index.njk', 'src/_includes/content-tools/base.njk', 'src/assets/content-tools/content.css', '.gitignore']) {
+    assert.ok(plan.created.includes(path), `${path} is created`);
+  }
+  assert.deepEqual(plan.changed.map(item => item.path), ['eleventy.config.js']);
+  assert.deepEqual(await tree(root), before);
+});
+
+test('installing adds the files and the two edits, and a second run changes nothing', async t => {
+  const root = await site(t, { '.gitignore': 'node_modules/\n' });
+  const plan = await installSite(root);
+  assert.deepEqual(plan.changed.map(item => item.path).sort(), ['.gitignore', 'eleventy.config.js']);
+  const config = await readFile(join(root, 'eleventy.config.js'), 'utf8');
+  assert.match(config, /^import editorial from '\.\/tools\/editorial\/plugin\.mjs';$/m);
+  assert.match(config, /const plugins = \[filters, editorial\];/);
+  assert.match(await readFile(join(root, '.gitignore'), 'utf8'), /^node_modules\/\n\n# >>> 11ty content tools \(managed block\)\n\.content-tools\/\n# <<< 11ty content tools\n$/);
+  const written = JSON.parse(await readFile(join(root, 'content-tools.config.json'), 'utf8'));
+  assert.equal(written.siteName, 'demo-site');
+  assert.equal(written.siteUrl, 'https://example.test');
+  assert.ok(plan.notes.some(note => /Set siteUrl/.test(note)), 'a stand-in address is said');
+  assert.match(await readFile(join(root, 'src/news/news.11tydata.js'), 'utf8'), /newsData\(\{ layout: 'content-tools\/news\.njk', urlPrefix: '\/news\/' \}\)/);
+  assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /sitemap: true/);
+  const again = await installSite(root);
+  assert.deepEqual(again.created, []);
+  assert.deepEqual(again.changed, []);
+  assert.ok(again.kept.includes('eleventy.config.js') && again.kept.includes('.gitignore'));
+});
+
+test('files that are already there are kept, a site with its own landing page and sitemap gets neither', async t => {
+  const root = await site(t, {
+    'content-tools.config.json': '{ "schema": 1, "source": "src", "collections": { "news": { "urlPrefix": "/updates/" } } }\n',
+    'src/pages/news/index.njk': '---\ntitle: News\ncollectionKey: news\n---\n',
+    'src/sitemap.11ty.js': 'export default class {}\n',
+    'src/_includes/layouts/base.njk': '<html></html>\n',
+    'src/news/news.11tydata.js': '// mine\n'
+  });
+  const plan = await installSite(root);
+  assert.ok(!plan.created.includes('content-tools.config.json'));
+  assert.ok(plan.kept.includes('src/news/news.11tydata.js'));
+  assert.equal(await readFile(join(root, 'src/news/news.11tydata.js'), 'utf8'), '// mine\n');
+  assert.ok(!plan.created.includes('src/news/index.njk'), 'its own landing page is used');
+  assert.ok(plan.created.includes('src/events/index.njk'));
+  assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /sitemap: false/);
+  assert.ok(plan.notes.some(note => /own sitemap/.test(note)));
+  assert.ok(plan.notes.some(note => /own layout/.test(note)));
+});
+
+test('a config that does not list its plugins in one line is not edited, and the note says what to add', async t => {
+  const odd = 'import x from "y";\nexport default function (eleventyConfig) { eleventyConfig.addPlugin(x); }\n';
+  const root = await site(t, { 'eleventy.config.js': odd });
+  const plan = await installSite(root);
+  assert.equal(await readFile(join(root, 'eleventy.config.js'), 'utf8'), odd);
+  assert.ok(plan.notes.some(note => /eleventy\.config\.js does not list its plugins/.test(note) && /addPlugin\(editorial\)/.test(note)));
+  assert.equal(addPluginToConfig('const plugins = [];\nimport a from "a";\n').done, 'edited');
+  assert.equal(addPluginToConfig("import e from './tools/editorial/plugin.mjs';\nconst plugins = [e];\n").done, 'kept');
+});
+
+test('an address given is used and not flagged, and one that is not an address is refused', async t => {
+  const root = await site(t);
+  const plan = await installSite(root, { siteUrl: 'https://www.example.org' });
+  assert.equal(JSON.parse(await readFile(join(root, 'content-tools.config.json'), 'utf8')).siteUrl, 'https://www.example.org');
+  assert.ok(!plan.notes.some(note => /Set siteUrl/.test(note)));
+  await assert.rejects(installSite(await site(t), { siteUrl: 'example.org' }), /http/);
+});
+
+test('a collection this command does not set up is refused', async t => {
+  await assert.rejects(installSite(await site(t), { collections: ['products'] }), /news, events or blog/);
+});
+
+test('the installed site builds with a list page, an entry page and the feeds', async t => {
+  const root = await site(t);
+  await installSite(root);
+  await saveRecord(await loadConfig(root, 'news'), { data: { title: 'Hello', slug: 'hello', date: '2026-01-01T10:00', timezone: 'Europe/Copenhagen', draft: false, introduction: 'A first item.' }, body: 'Body text.', images: [] });
+  const result = spawnSync(process.execPath, [join(repo, 'node_modules/@11ty/eleventy/cmd.cjs')], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.ok(existsSync(join(root, 'dist/news/index.html')));
+  assert.ok(existsSync(join(root, 'dist/news/hello/index.html')));
+  assert.match(await readFile(join(root, 'dist/news/index.html'), 'utf8'), /Hello/);
+  assert.ok(existsSync(join(root, 'dist/news/feed.xml')));
+});
+
+test('the command line prints the plan as JSON', async t => {
+  const root = await site(t);
+  const run = spawnSync(process.execPath, [join(repo, 'bin/content-tools.mjs'), 'install', '--site', root, '--dry-run', '--json'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const plan = JSON.parse(run.stdout);
+  assert.equal(plan.dryRun, true);
+  assert.ok(plan.created.includes('tools/editorial/plugin.mjs'));
+});
+
+test('--root names the site folder as --site does', async t => {
+  const root = await site(t);
+  const run = spawnSync(process.execPath, [join(repo, 'bin/content-tools.mjs'), 'install', '--dry-run', '--json', '--root', root], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(JSON.parse(run.stdout).created.includes('tools/editorial/plugin.mjs'));
+});

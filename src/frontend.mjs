@@ -5,14 +5,15 @@ import { loadConfig } from './core/config.mjs';
 import { exists, sitePath } from './core/files.mjs';
 
 // Copies optional starting templates. Existing site-owned files are never replaced.
-export async function installFrontend(site) {
+export async function installFrontend(site, { dryRun = false } = {}) {
   const settings = await loadConfig(site), folder = fileURLToPath(new URL('../frontend/', import.meta.url));
   const created = [], kept = [];
   for (const [source, target] of [['templates', `${settings.source}/_includes/content-tools`], ['assets', `${settings.source}/assets/content-tools`]]) {
     for (const name of await readdir(join(folder, source))) {
       const path = `${target}/${name}`, to = await sitePath(settings.root, path);
       if (await exists(to)) { kept.push(path); continue; }
-      await mkdir(dirname(to), { recursive: true }); await copyFile(join(folder, source, name), to); created.push(path);
+      if (!dryRun) { await mkdir(dirname(to), { recursive: true }); await copyFile(join(folder, source, name), to); }
+      created.push(path);
     }
   }
   return { created, kept };
