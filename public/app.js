@@ -1,6 +1,8 @@
 import { getDraft, putDraft, deleteDraft } from './drafts.js';
 const $ = selector => document.querySelector(selector);
 const initialCollection = new URLSearchParams(location.search).get('collection') || '';
+// A link that names an entry as well (?collection=events&slug=summer-fair) opens that entry, as choosing it in the list and pressing Load does.
+const initialSlug = new URLSearchParams(location.search).get('slug') || '';
 const token = location.hash.slice(1) || sessionStorage.getItem('content-tools-token') || '';
 if (token) sessionStorage.setItem('content-tools-token', token);
 history.replaceState(null, '', location.pathname);
@@ -279,6 +281,10 @@ async function loadLanding() {
   } catch (e) { error(e); }
 }
 if (initialCollection) await loadCollection(initialCollection); else await loadLanding();
+if (initialCollection && initialSlug && meta?.collection === activeCollection) {
+  if ([...$('#records').options].some(option => option.value === initialSlug)) { $('#records').value = initialSlug; $('#load').click(); }
+  else error(new Error(`There is no ${meta.singular} named ${initialSlug}.`));
+}
 
 $('#record-search').addEventListener('input', () => applyRecordFilter());
 $('#record-filter').addEventListener('change', () => applyRecordFilter());

@@ -25,7 +25,7 @@ The service opens on a landing page with a grid of cards. Each card has a headin
 
 Each form has **Back to tools** navigation and a **Content type** selector. Leaving unsaved edits asks before discarding them. All tools share the same service and site preview.
 
-For a direct form link, use `npm run events`, `npm run news`, `npm run blog` or `npm run products`. The standalone CLI accepts `content-tools --site <folder>` (or `content-tools serve --site <folder>`) for the landing page, and `content-tools events|basic-news|blog|products --site <folder>` for a named form. The alias `news` also selects Basic News. Direct `?collection=events`, `?collection=news` `?collection=blog` and `?collection=products` links continue to work within the local session.
+For a direct form link, use `npm run events`, `npm run news`, `npm run blog` or `npm run products`. The standalone CLI accepts `content-tools --site <folder>` (or `content-tools serve --site <folder>`) for the landing page, and `content-tools events|basic-news|blog|products --site <folder>` for a named form. The alias `news` also selects Basic News. Direct `?collection=events`, `?collection=news` `?collection=blog` and `?collection=products` links continue to work within the local session. Adding `&slug=<name>` (for example `?collection=events&slug=summer-fair`) opens that item for editing, as choosing it in **Existing item** and pressing **Load** does; a name that no item has is said in an error, and the form stays blank.
 
 Open the local URL printed by the command. Its fragment identifies this utility session. The included template-review event is explicitly fictional and starts as a draft. New items are drafts by default. Saving writes to the included example site; it does not deploy anything.
 
