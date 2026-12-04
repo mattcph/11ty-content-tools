@@ -79,20 +79,20 @@ test('files that are already there are kept, a site with its own landing page an
   assert.ok(!plan.created.includes('src/news/index.njk'), 'its own landing page is used');
   assert.ok(plan.created.includes('src/events/index.njk'));
   assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /sitemap: false/);
-  assert.ok(plan.notes.some(note => /^src\/sitemap\.11ty\.js does not list your News, Events and Blog pages/.test(note)));
-  assert.ok(plan.notes.some(note => /^src\/events\/events\.11tydata\.js, src\/blog\/blog\.11tydata\.js use the plain templates/.test(note)), 'the two data files that still use the plain templates are named');
-  assert.ok(plan.notes.some(note => /^The feed links are not in your page layout yet\. Add them to the head of src\/_includes\/layouts\/base\.njk/.test(note)), 'news has a layout of its own, so its pages need the feed links from the site layout');
+  assert.ok(plan.advice.some(note => /^src\/sitemap\.11ty\.js does not list your News, Events and Blog pages/.test(note)));
+  assert.ok(plan.advice.some(note => /^src\/events\/events\.11tydata\.js, src\/blog\/blog\.11tydata\.js use the plain templates/.test(note)), 'the two data files that still use the plain templates are named');
+  assert.ok(plan.advice.some(note => /^The feed links are not in your page layout yet\. Add them to the head of src\/_includes\/layouts\/base\.njk/.test(note)), 'news has a layout of its own, so its pages need the feed links from the site layout');
 });
 
 test('a note goes away once it is done, and a site with no layouts of its own gets none', async t => {
   const root = await site(t, { 'src/_includes/layouts/base.njk': '<html><head></head></html>\n', 'src/sitemap.11ty.js': 'export default class {}\n' });
   await installSite(root);
-  const open = (await installSite(root)).notes;
+  const open = (await installSite(root)).advice;
   assert.equal(open.length, 2, 'the plain templates and the sitemap are open; the feeds come with the plain templates');
   for (const key of ['news', 'events', 'blog']) await writeFile(join(root, `src/${key}/${key}.11tydata.js`), `export default { layout: 'layouts/${key}.njk' };\n`);
   await writeFile(join(root, 'src/_includes/layouts/base.njk'), '<html><head>{% for feed in contentTools.feeds %}{% endfor %}</head></html>\n');
   await writeFile(join(root, 'src/sitemap.11ty.js'), "import { sitemapXml } from '11ty-content-tools/eleventy';\nexport default class {}\n");
-  assert.deepEqual((await installSite(root)).notes, []);
+  assert.deepEqual((await installSite(root)).advice, []);
   assert.deepEqual((await installSite(await site(t))).notes, ['Set siteUrl in content-tools.config.json to the address the site is published at. The feeds use it, and the build stops without one.']);
 });
 
@@ -115,7 +115,7 @@ test('an address given is used and not flagged, and one that is not an address i
 });
 
 test('a collection this command does not set up is refused', async t => {
-  await assert.rejects(installSite(await site(t), { collections: ['products'] }), /news, events or blog/);
+  await assert.rejects(installSite(await site(t), { collections: ['recipes'] }), /news, events, blog or products/);
 });
 
 test('the installed site builds with a list page, an entry page and the feeds', async t => {
@@ -144,4 +144,42 @@ test('--root names the site folder as --site does', async t => {
   const run = spawnSync(process.execPath, [join(repo, 'bin/content-tools.mjs'), 'install', '--dry-run', '--json', '--root', root], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   assert.ok(JSON.parse(run.stdout).created.includes('tools/editorial/plugin.mjs'));
+});
+
+test('the site address is read from where sites keep it, and a stand-in is passed over', async t => {
+  const read = async files => JSON.parse(await readFile(join(await site(t, files).then(async root => { await installSite(root); return root; }), 'content-tools.config.json'), 'utf8')).siteUrl;
+  assert.equal(await read({ 'site.config.mjs': "export const url = 'https://www.mysite.org/';\n" }), 'https://www.mysite.org');
+  assert.equal(await read({ 'site.config.mjs': "export const name = 'OCA Alliance https://ocaalliance.com/';\n" }), 'https://ocaalliance.com', 'an address in the name is used when nothing is called url');
+  assert.equal(await read({ 'src/_data/site.js': "const url = process.env.SITE_URL || 'https://ocaalliance.com';\nexport default { name: 'x', url };\n" }), 'https://ocaalliance.com');
+  assert.equal(await read({ 'package.json': JSON.stringify({ name: 'demo-site', homepage: 'https://demo.acme.net/docs' }) }), 'https://demo.acme.net');
+  assert.equal(await read({ 'site.config.mjs': "export const url = 'http://localhost:8080';\n" }), 'https://example.test', 'localhost is not the published address, so the stand-in is used');
+  const found = await site(t, { 'site.config.mjs': "export const url = 'https://www.mysite.org';\n" });
+  assert.deepEqual((await installSite(found)).notes, [], 'no note when the address was found');
+});
+
+test('Products is set up only when asked for, and asking later adds it to a plugin file this command wrote', async t => {
+  const root = await site(t);
+  await installSite(root, { landing: false, siteUrl: 'https://shop.example.net' });
+  assert.equal(existsSync(join(root, 'src/products/products.11tydata.js')), false, 'a plain install leaves Products out');
+  assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /\['news', 'events', 'blog'\]/);
+
+  const dry = await installSite(root, { collections: ['news', 'events', 'blog', 'products'], landing: false, dryRun: true });
+  assert.deepEqual(dry.created, ['src/products/products.11tydata.js']);
+  assert.equal(dry.changed[0].path, 'tools/editorial/plugin.mjs');
+
+  const plan = await installSite(root, { collections: ['news', 'events', 'blog', 'products'], landing: false });
+  assert.equal(plan.notes.length, 0);
+  assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /\['news', 'events', 'blog', 'products'\]/);
+  assert.match(await readFile(join(root, 'src/products/products.11tydata.js'), 'utf8'), /productData/);
+  const again = await installSite(root, { collections: ['news', 'events', 'blog', 'products'], landing: false, dryRun: true });
+  assert.deepEqual([again.created, again.changed], [[], []], 'asking again changes nothing');
+
+  const landing = await installSite(await site(t), { collections: ['products'], siteUrl: 'https://shop.example.net' });
+  assert.ok(landing.created.includes('src/products/index.njk'));
+});
+
+test('a plugin file written some other way is left alone, and the note says so', async t => {
+  const root = await site(t, { 'tools/editorial/plugin.mjs': 'export default () => {};\n' });
+  const plan = await installSite(root, { collections: ['products'], landing: false, siteUrl: 'https://shop.example.net' });
+  assert.ok(plan.notes.some(note => /not written by this command/.test(note)));
 });

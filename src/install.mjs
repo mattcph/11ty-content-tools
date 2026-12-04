@@ -4,6 +4,7 @@ import { loadConfig } from './core/config.mjs';
 import { exists, InputError, sitePath } from './core/files.mjs';
 import { installFrontend } from './frontend.mjs';
 
+// `notes` are what the site still needs before it works; `advice` is what it may want, such as its own layouts, feed links and a sitemap with these pages in it.
 // Sets a site up to use the toolkit. It adds the files a site needs and makes two small, repeatable edits, and it never replaces a file
 // that is already there. With dryRun it writes nothing and returns the same lists, so a caller can show the plan before anything happens.
 // The package itself is not added to package.json here: this command runs from the installed package, so npm has already done that.
@@ -11,8 +12,11 @@ import { installFrontend } from './frontend.mjs';
 const kinds = {
   news: { data: 'newsData', layout: 'news' },
   events: { data: 'eventData', layout: 'event' },
-  blog: { data: 'blogData', layout: 'blog' }
+  blog: { data: 'blogData', layout: 'blog' },
+  products: { data: 'productData', layout: 'products' }
 };
+// What a plain install sets up. Products is asked for by name, because a site may already have its own catalogue.
+const defaultCollections = ['news', 'events', 'blog'];
 const configFiles = ['eleventy.config.js', 'eleventy.config.mjs'];
 const sitemapFiles = ['sitemap.11ty.js', 'sitemap.xml.njk', 'sitemap.njk'];
 const placeholderUrl = 'https://example.test';
@@ -32,7 +36,15 @@ export default function editorial(config, site = {}) {
 const dataFile = (key, settings) => `import { ${kinds[key].data} } from '11ty-content-tools/eleventy';
 export default ${kinds[key].data}({ layout: 'content-tools/${kinds[key].layout}.njk', urlPrefix: '${settings.urlPrefix}' });
 `;
-const landingPage = (key, settings) => `---
+const landingPage = (key, settings) => key === 'products' ? `---
+layout: content-tools/product-listing.njk
+title: ${settings.label}
+contentType: listing
+eleventyExcludeFromCollections: true
+collectionKey: products
+permalink: ${settings.urlPrefix}
+---
+` : `---
 layout: content-tools/listing.njk
 title: ${settings.label}
 contentType: listing
@@ -46,9 +58,43 @@ permalink: ${settings.urlPrefix}{% if pagination.pageNumber > 0 %}page/{{ pagina
 ---
 `;
 
+// Adds collections to the list a plugin file made by this command loads. A file written some other way is left alone and said in a note.
+export function addCollectionsToPlugin(text, collections) {
+  const list = /(loadConfigs\(root,\s*\[)([^\]]*)(\]\))/.exec(text);
+  if (!list) return { text, done: 'manual' };
+  const have = [...list[2].matchAll(/['"]([\w-]+)['"]/g)].map(match => match[1]);
+  const missing = collections.filter(key => !have.includes(key));
+  if (!missing.length) return { text, done: 'kept' };
+  const joined = [...have, ...missing].map(key => `'${key}'`).join(', ');
+  return { text: text.slice(0, list.index) + list[1] + joined + list[3] + text.slice(list.index + list[0].length), done: 'edited' };
+}
+
 async function readIf(root, path) {
   const file = await sitePath(root, path);
   return await exists(file) ? readFile(file, 'utf8') : null;
+}
+
+// The address the site is published at, read as text from where sites keep it: site.config.mjs, then the site's data file, then
+// package.json's homepage. A key named url or siteUrl wins over any other address in the file. Nothing is run, and an address that
+// is a stand-in (localhost, example, .test) is passed over.
+const addressKey = /\b(?:siteUrl|url|homepage)\b['"]?\s*[:=]\s*(?:[^'"\n]*\|\|\s*)?['"](https?:\/\/[^'"\s]+)['"]/;
+const anyAddress = /['"`\s](https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?)/i;
+const standIn = /(^|\.)(localhost|example\.\w+|test)$/i;
+export async function findSiteUrl(root, source) {
+  for (const path of ['site.config.mjs', `${source}/_data/site.js`, `${source}/_data/site.mjs`, `${source}/_data/site.json`, 'package.json']) {
+    const text = await readIf(root, path).catch(() => null);
+    if (text === null) continue;
+    for (const pattern of [addressKey, anyAddress]) {
+      const found = pattern.exec(text)?.[1];
+      if (!found) continue;
+      try {
+        const origin = new URL(found).origin;
+        if (!standIn.test(new URL(origin).hostname)) return origin;
+      } catch { /* not an address */ }
+      break;
+    }
+  }
+  return '';
 }
 
 // Does any file of the site's own includes (not the package's templates) contain this text?
@@ -86,11 +132,11 @@ export function addPluginToConfig(text) {
   return { text: `${listed.slice(0, at)}\nimport editorial from './${pluginPath}';${listed.slice(at)}`, done: 'edited' };
 }
 
-export async function installSite(site, { collections = Object.keys(kinds), landing = true, dryRun = false, siteUrl = '' } = {}) {
-  for (const key of collections) if (!kinds[key]) throw new InputError(`Choose news, events or blog. ${key} is not set up by this command.`);
+export async function installSite(site, { collections = defaultCollections, landing = true, dryRun = false, siteUrl = '' } = {}) {
+  for (const key of collections) if (!kinds[key]) throw new InputError(`Choose news, events, blog or products. ${key} is not set up by this command.`);
   if (siteUrl && !/^https?:\/\/[^/@\s]+(\/.*)?$/.test(siteUrl)) throw new InputError('The site address must start with http:// or https://.');
   const root = await realpath(site);
-  const plan = { dryRun, created: [], changed: [], kept: [], notes: [] };
+  const plan = { dryRun, created: [], changed: [], kept: [], notes: [], advice: [] };
   const add = async (path, text) => {
     const file = await sitePath(root, path);
     if (await exists(file)) { plan.kept.push(path); return false; }
@@ -109,11 +155,20 @@ export async function installSite(site, { collections = Object.keys(kinds), land
   const name = JSON.parse(await readIf(root, 'package.json') || '{}').name;
 
   // The feeds need the site's address and the build stops without one, so a new config always has one: the one given, or an obvious stand-in.
-  const written = await add('content-tools.config.json', `${JSON.stringify({ schema: 1, source, ...(name ? { siteName: name } : {}), siteUrl: siteUrl || placeholderUrl }, null, 2)}\n`);
-  if (written ? !siteUrl : !settings[collections[0]]?.siteUrl) plan.notes.push('Set siteUrl in content-tools.config.json to the address the site is published at. The feeds use it, and the build stops without one.');
+  const address = siteUrl || await findSiteUrl(root, source);
+  const written = await add('content-tools.config.json', `${JSON.stringify({ schema: 1, source, ...(name ? { siteName: name } : {}), siteUrl: address || placeholderUrl }, null, 2)}\n`);
+  const current = settings[collections[0]]?.siteUrl;
+  if (written ? !address : !current || new URL(current).hostname === new URL(placeholderUrl).hostname) plan.notes.push(`Set siteUrl in content-tools.config.json to ${address && !written ? address : 'the address the site is published at'}. The feeds use it, and the build stops without one.`);
   const sitemaps = await Promise.all(sitemapFiles.map(async file => ({ path: `${source}/${file}`, text: await readIf(root, `${source}/${file}`) })));
   const ownSitemap = sitemaps.find(item => item.text !== null);
-  await add(pluginPath, pluginFile(collections, !ownSitemap));
+  const plugin = await readIf(root, pluginPath);
+  if (plugin === null) await add(pluginPath, pluginFile(collections, !ownSitemap));
+  else {
+    const patched = addCollectionsToPlugin(plugin, collections);
+    if (patched.done === 'edited') await edit(pluginPath, patched.text, `Added ${collections.filter(key => !plugin.includes(`'${key}'`)).join(', ')} to the collections it loads.`);
+    else if (patched.done === 'manual') plan.notes.push(`${pluginPath} was not written by this command, so ${collections.join(', ')} were not added to it. Add them to its loadConfigs list.`);
+    else plan.kept.push(pluginPath);
+  }
   for (const key of collections) {
     await add(`${source}/${settings[key].folder}/${key}.11tydata.js`, dataFile(key, settings[key]));
     if (!landing) continue;
@@ -147,8 +202,8 @@ export async function installSite(site, { collections = Object.keys(kinds), land
     return { path, text: await readIf(root, path) ?? dataFile(key, settings[key]) };
   }));
   const plain = dataFiles.filter(item => /layout:\s*'content-tools\//.test(item.text)), own = dataFiles.filter(item => !plain.includes(item));
-  if (ownLayouts && plain.length) plan.notes.push(`${plain.map(item => item.path).join(', ')} use${plain.length === 1 ? 's' : ''} the plain templates in ${source}/_includes/content-tools. To use your own page layout, change the layout line in ${plain.length === 1 ? 'it' : 'each'}.`);
-  if (own.length && !await includesText(root, source, 'contentTools.feeds')) plan.notes.push(`The feed links are not in your page layout yet. Add them to the head of ${await readIf(root, `${layoutsFolder}/base.njk`) === null ? `your layout in ${layoutsFolder}` : `${layoutsFolder}/base.njk`}. The snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`);
-  if (ownSitemap && !/sitemapXml|publicEntries/.test(ownSitemap.text)) plan.notes.push(`${ownSitemap.path} does not list your News, Events and Blog pages. Use publicEntries and sitemapXml from 11ty-content-tools/eleventy in it.`);
+  if (ownLayouts && plain.length) plan.advice.push(`${plain.map(item => item.path).join(', ')} use${plain.length === 1 ? 's' : ''} the plain templates in ${source}/_includes/content-tools. To use your own page layout, change the layout line in ${plain.length === 1 ? 'it' : 'each'}.`);
+  if (own.length && !await includesText(root, source, 'contentTools.feeds')) plan.advice.push(`The feed links are not in your page layout yet. Add them to the head of ${await readIf(root, `${layoutsFolder}/base.njk`) === null ? `your layout in ${layoutsFolder}` : `${layoutsFolder}/base.njk`}. The snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`);
+  if (ownSitemap && !/sitemapXml|publicEntries/.test(ownSitemap.text)) plan.advice.push(`${ownSitemap.path} does not list your News, Events and Blog pages. Use publicEntries and sitemapXml from 11ty-content-tools/eleventy in it.`);
   return plan;
 }
