@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{ contentTools.language | escape }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title | escape }}</title>
+  <meta name="description" content="{{ (introduction or description or '') | escape }}">
+  <link rel="stylesheet" href="/assets/content-tools/content.css">
+  {% if contentToolsPreview %}
+    <meta name="robots" content="noindex, nofollow">
+  {% elif noindex %}
+    <meta name="robots" content="noindex">
+  {% elif robots %}
+    <meta name="robots" content="{{ robots | escape }}">
+  {% endif %}
+  {% for feed in contentTools.feeds %}
+    <link rel="alternate" type="application/rss+xml"
+      href="{{ feed.path | escape }}" title="{{ feed.label | escape }}">
+  {% endfor %}
+</head>
+<body class="ct-site">
+  <nav class="ct-nav" aria-label="Content sections">{% for section in contentTools.sections %}<a href="{{ section.path | escape }}">{{ section.label | escape }}</a>{% endfor %}</nav>
+  <main class="ct-shell">{{ content | safe }}</main>
+<script src="/assets/content-tools/product-zoom.js" defer></script>
+</body>
+</html>

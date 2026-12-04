@@ -1,0 +1,1 @@
+{% if picture.caption or picture.credit %}<figcaption>{{ picture.caption | escape }}{% if picture.caption and picture.credit %} · {% endif %}{{ picture.credit | escape }}</figcaption>{% endif %}

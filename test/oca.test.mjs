@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {cp,mkdtemp,readFile,readdir,rm,symlink,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import sharp from 'sharp';
+import {repo,existing} from './helpers.mjs';
+import {loadConfig} from '../src/core/config.mjs';
+import {saveRecord,readRecord} from '../src/core/records.mjs';
+import {archiveProduct,listArchives,restoreProduct} from '../src/core/product-actions.mjs';
+import {hash} from '../src/core/files.mjs';
+
+const original=resolve(repo,'../sites/oca-alliance');
+test('OCA real catalogue retains public pages and supports managed drafts, edits, zoom, remove and restore', {skip:!existsSync(join(original,'node_modules/11ty-content-tools'))}, async t=>{
+ const root=await mkdtemp(join(tmpdir(),'oca-content-tools-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ for(const name of ['src','tools','content-originals','content-sources','eleventy.standalone.config.mjs','eleventy.rules.mjs','scms.json','content-tools.config.json','package.json'])if(existsSync(join(original,name)))await cp(join(original,name),join(root,name),{recursive:true,preserveTimestamps:true});
+ await symlink(join(original,'node_modules'),join(root,'node_modules'),'dir');
+ const snapshots=new Map();for(const name of await readdir(join(root,'src/products')))if(name.endsWith('.md'))snapshots.set(name,hash(await readFile(join(root,'src/products',name))));
+ const run=(args)=>{const p=spawnSync(process.execPath,args,{cwd:root,encoding:'utf8',env:{...process.env,SITE_ENV:'production'}});assert.equal(p.status,0,(p.stdout+p.stderr).slice(-6000));};
+ const build=async()=>{await rm(join(root,'dist'),{recursive:true,force:true});run(['tools/catalogue/product-images.mjs']);run([join(repo,'node_modules/@11ty/eleventy/cmd.cjs'),'--config=eleventy.standalone.config.mjs']);};
+ await build();
+ const baseline=JSON.parse(await readFile(join(root,'dist/oca-aes70-products/catalog.json'),'utf8'));assert.equal(baseline.length,79);
+ const retained=await readFile(join(root,'dist/oca-aes70-products/10d/index.html'),'utf8');assert.match(retained,/product-detail/);assert.match(retained,/data-product-zoom/);
+ const settings=await loadConfig(root,'products'),png=await sharp({create:{width:1000,height:800,channels:3,background:'#276abc'}}).png().toBuffer();
+ let record=await saveRecord(settings,{data:{slug:'integration-only',title:'Integration fixture',manufacturer:baseline[0].manufacturer,productType:baseline[0].type,status:'current',shortDescription:'Test-only record.'},body:'Test **body**.',images:[{source:'new',clientId:'main',data:png.toString('base64'),alt:'Test image'}],heroImage:'main'});
+ assert.equal(record.data.example,false);assert.equal(record.data.draft,true);
+ await build();assert.equal(JSON.parse(await readFile(join(root,'dist/oca-aes70-products/catalog.json'),'utf8')).length,79);
+ await assert.rejects(readFile(join(root,'dist/oca-aes70-products/integration-only/index.html')),{code:'ENOENT'});
+ record=await saveRecord(settings,existing(record,{data:{...record.data,draft:false}}));
+ // A watch rebuild must discover managed zoom without rerunning the image generator.
+ await rm(join(root,'dist'),{recursive:true,force:true});run([join(repo,'node_modules/@11ty/eleventy/cmd.cjs'),'--config=eleventy.standalone.config.mjs']);
+ const html=await readFile(join(root,'dist/oca-aes70-products/integration-only/index.html'),'utf8');assert.match(html,/Test <strong>body<\/strong>/);assert.match(html,/data-product-zoom/);assert.ok(html.includes(record.data.image));
+ assert.equal(JSON.parse(await readFile(join(root,'dist/oca-aes70-products/catalog.json'),'utf8')).length,80);
+ await archiveProduct(settings,{slug:record.slug,etag:record.etag});await build();assert.equal(JSON.parse(await readFile(join(root,'dist/oca-aes70-products/catalog.json'),'utf8')).length,79);
+ const [entry]=await listArchives(settings);await restoreProduct(settings,{archiveId:entry.archiveId});assert.equal((await readRecord(settings,record.slug)).etag,record.etag);
+ await build();assert.equal(JSON.parse(await readFile(join(root,'dist/oca-aes70-products/catalog.json'),'utf8')).length,80);
+ assert.equal(await readFile(join(root,'dist/oca-aes70-products/10d/index.html'),'utf8'),retained);
+ for(const [name,digest]of snapshots)assert.equal(hash(await readFile(join(root,'src/products',name))),digest,name);
+});

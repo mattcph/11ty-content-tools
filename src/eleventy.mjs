@@ -1,0 +1,115 @@
+import { rssPlugin } from '@11ty/eleventy-plugin-rss';
+import { isPublic, isDiscoverable, publicationTime, isLegacyReview } from './core/dates.mjs';
+export { isPublic, isDiscoverable };
+export { loadConfig, loadConfigs } from './core/config.mjs';
+import { readingMinutes, relatedPosts } from './blog.mjs';
+
+const xml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+export function publicEntries(items, { baseUrl, now = Date.now(), preview = false } = {}) {
+  if (preview) return [];
+  const entries = new Map();
+  for (const item of items) {
+    const data = item.data || {};
+    if (!item.url || !isPublic(data, now) || data.sitemap === false || data.noindex || /\bnoindex\b/i.test(String(data.robots || ''))) continue;
+    const base = baseUrl || data.site?.url;
+    if (!base) throw new Error('Provide siteUrl in content-tools.config.json or site.url in Eleventy data.');
+    const url = new URL(data.canonical || item.url, base), canonical = new URL(base);
+    if (!['http:', 'https:'].includes(url.protocol) || url.origin !== canonical.origin || url.search || url.hash || !/(?:\/|\.html?)$/.test(url.pathname)) continue;
+    const changed = data.updated || data.lastModified;
+    const time = publicationTime(changed);
+    const entry = { url: url.href, ...(Number.isFinite(time) ? { lastmod: new Date(time).toISOString() } : {}) };
+    const previous = entries.get(url.href);
+    if (!previous || (entry.lastmod && entry.lastmod > (previous.lastmod || ''))) entries.set(url.href, entry);
+  }
+  return [...entries.values()].sort((a, b) => a.url.localeCompare(b.url));
+}
+export function sitemapXml(entries) {
+  if (entries.length > 50_000) throw new Error('This sitemap needs an index: it exceeds 50,000 URLs.');
+  const result = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(item => `  <url><loc>${xml(item.url)}</loc>${item.lastmod ? `<lastmod>${xml(item.lastmod)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`;
+  if (Buffer.byteLength(result) > 50 * 1024 * 1024) throw new Error('This sitemap needs an index: it exceeds 50 MB.');
+  return result;
+}
+function collectionData(collection, contentType, defaults, options = {}) {
+  const { urlPrefix = defaults.urlPrefix, layout = defaults.layout } = options;
+  return { tags: [collection], contentType, layout, eleventyComputed: { permalink: data => data.permalink || `${urlPrefix}${data.slug || data.page.fileSlug}/` } };
+}
+export const eventData = options => collectionData('events', 'event', { urlPrefix: '/events/', layout: 'layouts/event.njk' }, options);
+export const newsData = options => collectionData('news', 'basic-news', { urlPrefix: '/news/', layout: 'layouts/news.njk' }, options);
+export const productData = options => collectionData('products', 'product', { urlPrefix: '/products/', layout: 'layouts/products.njk' }, options);
+export const blogData = options => collectionData('blog', 'blog', { urlPrefix: '/blog/', layout: 'layouts/blog.njk' }, options);
+const feed = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>
+<title>{{ contentToolsFeed.title | escape }}</title><link>{{ contentToolsFeed.siteUrl | escape }}</link><description>{{ contentToolsFeed.description | escape }}</description><language>{{ contentToolsFeed.language | escape }}</language>
+<atom:link href="{{ contentToolsFeed.path | contentToolsAbsolute | escape }}" rel="self" type="application/rss+xml"/>
+{% for post in collections[contentToolsFeed.collection] | reverse %}<item><title>{{ post.data.title | escape }}</title><link>{{ post.url | contentToolsAbsolute | escape }}</link><guid isPermaLink="false">{% if post.data.id %}{{ post.data.id | escape }}{% else %}{{ post.url | contentToolsAbsolute | escape }}{% endif %}</guid><pubDate>{{ post.date | dateToRfc822 }}</pubDate>{% if post.data.author %}<dc:creator>{{ post.data.author | escape }}</dc:creator>{% endif %}<description>{{ (post.data.introduction or post.data.description) | escape }}</description></item>{% endfor %}
+</channel></rss>`;
+
+const installations = new WeakMap();
+const tagsOf = data => Array.isArray(data.tags) ? data.tags : [data.tags];
+const belongs = (settings, data) => data.contentType ? data.contentType === settings.contentType : tagsOf(data).includes(settings.collection);
+
+// One build layer for all presets. No authoring server, image processor, desktop API or SCMS code is imported here.
+export function contentPlugin(config, { settings, preview = false, sitemap = false, feeds = true, collections = true, now = () => Date.now() } = {}) {
+  const selected = Array.isArray(settings) ? settings : [settings];
+  if (!selected.length || selected.some(item => !item?.collection)) throw new Error('Provide settings from loadConfig or loadConfigs.');
+  if (selected.some(item => !item.siteUrl && item.feed !== false) && feeds) throw new Error('Set siteUrl in content-tools.config.json to build feeds.');
+  let state = installations.get(config);
+  if (!state) {
+    state = { settings: [], preview, now, sitemap: false, rss: false, feedSettings: [] }; installations.set(config, state);
+    config.addPreprocessor('contentToolsPublication', 'md,njk', (data, content) => {
+      const type = state.settings.find(item => belongs(item, data));
+      if (!type) return;
+      if (type.contentType !== 'product' && !Number.isFinite(publicationTime(data.date))) throw new Error(`${type.label}: ${data.page?.inputPath || data.title} needs an explicit publication date.`);
+      const legacyReview = isLegacyReview(type, data, data.page?.fileSlug);
+      if (!state.preview && !isPublic(data, state.now()) && !legacyReview) return false;
+      if (legacyReview) data.noindex = true;
+      if (type.contentType === 'event' && !Number.isFinite(publicationTime(data.starts))) throw new Error(`Event ${data.page?.inputPath || data.title} needs starts with a timezone offset.`);
+      const input = { ...data, slug: data.slug || data.page?.fileSlug, timezone: data.timezone || type.timezone };
+      for (const field of type.fields.filter(field => field.type === 'datetime')) if (input[field.key] instanceof Date) input[field.key] = input[field.key].toISOString();
+      const normalized = type.normalize(input, content, type);
+      for (const field of type.fields.filter(field => ['tags', 'lines'].includes(field.type))) data[field.key] = normalized[field.key];
+      if (type.contentType === 'blog') data.readingMinutes = readingMinutes(content);
+    });
+    config.addGlobalData('contentToolsPreview', preview);
+    config.addGlobalData('contentToolsProducts', () => state.settings.find(item => item.collection === 'products')?.lookups || {});
+    config.addFilter('contentToolsFacet', (items, field) => {
+      const lookups = state.settings.find(item => item.collection === 'products')?.lookups;
+      return [...new Set(items.map(item => item.data[field]))].map(key => ({ key, label: field === 'manufacturer' ? lookups?.manufacturers[key]?.name || key : lookups?.productTypes[key] || key })).sort((a,b) => a.label.localeCompare(b.label));
+    });
+    config.addGlobalData('contentTools', () => {
+      const first = state.settings[0];
+      return { siteUrl: first.siteUrl, siteName: first.siteName, language: first.language, productCatalog: `${state.settings.find(item => item.collection === 'products')?.urlPrefix || '/products/'}catalog.json`, sections: state.settings.map(item => ({ key: item.collection, label: item.label, path: item.landingUrl || item.urlPrefix })), feedPath: `${first.urlPrefix}feed.xml`, feeds: state.feedSettings.map(item => ({ label: item.label, path: `${item.urlPrefix}feed.xml` })) };
+    });
+    config.addFilter('contentToolsAbsolute', value => {
+      const url = new URL(value, state.settings[0].siteUrl);
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Public URLs must use http or https.');
+      return url.href;
+    });
+    config.addFilter('contentToolsDate', (value, zone = state.settings[0].timezone) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', ...(typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) ? {timeZone:'UTC'} : {timeStyle:'short',timeZone:zone}) }).format(new Date(value)));
+    config.addFilter('contentToolsRelatedPosts', (items, url, tags, categories, limit) => relatedPosts(items || [], url, tags, categories, limit, state.now()));
+  } else if (state.preview !== preview) throw new Error('All content types must use the same preview mode.');
+  for (const type of selected) {
+    if (state.settings.some(item => item.collection === type.collection)) throw new Error(`${type.label} is already registered. Register each collection once.`);
+    if (state.settings.length && state.settings[0].siteUrl !== type.siteUrl) throw new Error('Collections in one site must share siteUrl.');
+    state.settings.push(type);
+    if (collections) config.addCollection(type.collection, api => api.getFilteredByTag(type.collection).filter(item => belongs(type, item.data) && (preview || isDiscoverable(item.data, state.now()))).sort((a,b) => type.sortField === 'title' ? a.data.title.localeCompare(b.data.title) : type.sortField === 'starts' ? Date.parse(a.data.starts) - Date.parse(b.data.starts) : b.date - a.date));
+    if (collections) config.addCollection(type.publicCollection, api => preview ? [] : api.getFilteredByTag(type.collection).filter(item => belongs(type, item.data) && isDiscoverable(item.data, state.now())).sort((a,b) => a.date - b.date));
+    if (feeds && type.feed !== false) {
+      if (!state.rss) { config.addPlugin(rssPlugin); state.rss = true; }
+      state.feedSettings.push(type);
+      config.addTemplate(`content-tools/${type.collection}-feed.njk`, feed, { permalink: `${type.urlPrefix}feed.xml`, layout: false, eleventyExcludeFromCollections: true,
+        contentToolsFeed: { title: `${type.siteName} — ${type.label}`, description: type.feedDescription, language: type.language, siteUrl: type.siteUrl, path: `${type.urlPrefix}feed.xml`, collection: type.publicCollection },
+        eleventyImport: { collections: [type.publicCollection] } });
+    }
+  }
+  if (sitemap && !state.sitemap) {
+    state.sitemap = true;
+    config.addCollection('contentToolsSitemap', api => publicEntries(api.getAll(), { baseUrl: state.settings[0].siteUrl, preview, now: state.now() }));
+    config.addTemplate('content-tools/sitemap.11ty.js', ({ collections }) => sitemapXml(collections.contentToolsSitemap), { permalink: '/sitemap.xml', layout: false, eleventyExcludeFromCollections: true, eleventyImport: { collections: ['contentToolsSitemap'] } });
+  }
+}
+export const eventsPlugin = (config, options) => contentPlugin(config, options);
+export const newsPlugin = (config, options) => contentPlugin(config, options);
+export const blogPlugin = (config, options) => contentPlugin(config, options);
+
+export const productsPlugin = (config, options) => contentPlugin(config, options);

@@ -1,0 +1,2 @@
+{% for picture in images %}{% if picture.id == heroImage %}<figure><img src="{{ picture.src | escape }}" alt="{{ picture.alt | escape }}" width="{{ picture.width }}" height="{{ picture.height }}">{% if picture.caption or picture.credit %}<figcaption>{{ picture.caption | escape }}{% if picture.credit %}{% if picture.caption %} · {% endif %}{{ picture.credit | escape }}{% endif %}</figcaption>{% endif %}</figure>{% endif %}{% endfor %}
+{% if image and not images.length %}<figure><img src="{{ image | escape }}" alt="{{ imageAlt | escape }}"></figure>{% endif %}

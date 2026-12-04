@@ -1,0 +1,12 @@
+---
+layout: content-tools/listing.njk
+title: News
+contentType: listing
+eleventyExcludeFromCollections: true
+collectionKey: news
+pagination:
+  data: collections.news
+  size: 12
+  alias: entries
+permalink: /news/{% if pagination.pageNumber > 0 %}page/{{ pagination.pageNumber + 1 }}/{% endif %}
+---

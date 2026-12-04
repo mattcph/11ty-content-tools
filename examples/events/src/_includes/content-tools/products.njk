@@ -1,0 +1,12 @@
+---
+layout: content-tools/base.njk
+---
+<article class="ct-entry ct-product"><header>{% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}<h1>{{ title | escape }}</h1><p class="ct-meta">{{ contentToolsProducts.manufacturers[manufacturer].name | escape }} · {{ contentToolsProducts.productTypes[productType] | escape }} · {{ contentToolsProducts.statuses[status] | escape }}</p><p class="ct-intro">{{ shortDescription | escape }}</p></header>
+{% include 'content-tools/hero.njk' %}<div class="ct-prose">{{ content | safe }}</div>
+{% if highlights.length %}<h2>Highlights</h2><ul>{% for point in highlights %}<li>{{ point | escape }}</li>{% endfor %}</ul>{% endif %}
+{% if website %}<p><a class="ct-button" href="{{ website | escape }}">Product website</a></p>{% endif %}
+{% if specifications.length %}<h2>Specifications</h2><dl class="ct-details">{% for spec in specifications %}<dt>{{ spec.label | escape }}</dt><dd>{{ spec.value | escape }}</dd>{% endfor %}</dl>{% endif %}
+{% if documents.length %}<h2>Documents</h2><ul>{% for document in documents %}<li><a href="{{ document.url | escape }}">{{ document.title | escape }}</a></li>{% endfor %}</ul>{% endif %}
+{% if aes70Notes %}<h2>Compatibility information</h2><p>{{ aes70Notes | escape }}</p>{% endif %}
+{% include 'content-tools/gallery.njk' %}
+{% if relatedProducts.length %}<h2>Related products</h2><ul>{% for item in collections.products %}{% if item.data.id in relatedProducts %}<li><a href="{{ item.url | escape }}">{{ item.data.title | escape }}</a></li>{% endif %}{% endfor %}</ul>{% endif %}</article>

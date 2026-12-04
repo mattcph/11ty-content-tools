@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { startServer } from '../src/server.mjs';
+import { importContent, loadConfig, readRecord, listRecords, listArchives, archiveProduct, restoreProduct } from '../src/authoring.mjs';
+import { installFrontend } from '../src/frontend.mjs';
+import { createSample, draftFromSample } from '../src/samples.mjs';
+import { presetFor } from '../src/presets.mjs';
+
+export async function main(args = process.argv.slice(2)) {
+  if (args.includes('--help')) { console.log('content-tools [serve|events|basic-news|blog|products] --site <folder> [--port <number>] [--json]\n\nStart the service and choose a tool on its landing page, or open a named form directly.\nAuthoring: read|list|schema --collection <type>; validate|import --input <manifest.json> [--dry-run]; archives|remove|restore; sample [--from <slug>] [--dry-run]; draft-from-sample --slug <sample> [--dry-run]; init-frontend. All accept --site and --json.'); return; }
+  let preset, action;
+  const actions = ['read', 'list', 'schema', 'validate', 'import', 'archives', 'remove', 'restore', 'init-frontend', 'sample', 'draft-from-sample'];
+  if (args[0] && !args[0].startsWith('--')) { const command = args.shift(); if (actions.includes(command)) action = command; else if (command !== 'serve') preset = presetFor(command); }
+  const options = {};
+  while (args.length) {
+    const flag = args.shift();
+    if (flag === '--json') options.json = true;
+    else if (flag === '--dry-run') options.dryRun = true;
+    else if (['--site', '--port', '--collection', '--input', '--slug', '--etag', '--archive', '--from'].includes(flag) && args[0] && !args[0].startsWith('--')) options[flag.slice(2)] = args.shift();
+    else throw new Error(`Unknown option or missing value: ${flag}`);
+  }
+  if (options.port !== undefined && (!/^\d+$/.test(options.port) || +options.port > 65535)) throw new Error('Port must be between 0 and 65535.');
+  if (options.dryRun && !['validate', 'import', 'sample', 'draft-from-sample'].includes(action)) throw new Error('--dry-run is supported for validate, import, sample and draft-from-sample.');
+  if (action) {
+    let result;
+    if (action === 'init-frontend') result = await installFrontend(options.site || process.cwd());
+    else if (['validate', 'import'].includes(action)) result = await importContent({ site: options.site, input: options.input, dryRun: action === 'validate' || options.dryRun });
+    else {
+      const settings = await loadConfig(options.site || process.cwd(), options.collection || 'products');
+      if (action === 'sample') result = await createSample(settings, { dryRun: options.dryRun, from: options.from });
+      if (action === 'draft-from-sample') result = await draftFromSample(settings, options.slug, { dryRun: options.dryRun });
+      if (action === 'read') result = await readRecord(settings, options.slug);
+      if (action === 'list') result = await listRecords(settings);
+      if (action === 'schema') result = { collection: settings.collection, fields: settings.fields, timezone: settings.timezone, maxImages: settings.maxImages };
+      if (action === 'archives') result = await listArchives(settings);
+      if (action === 'remove') result = await archiveProduct(settings, { slug: options.slug, etag: options.etag });
+      if (action === 'restore') result = await restoreProduct(settings, { archiveId: options.archive });
+    }
+    console.log(JSON.stringify(result, null, options.json ? 0 : 2)); return result;
+  }
+  const running = await startServer({ site: options.site, port: Number(options.port || 0), collection: preset?.key });
+  console.log(options.json ? JSON.stringify({ event: 'ready', url: running.url, root: running.settings.root }) : `${preset?.label || 'Content tools'}: ${running.url}\nSite: ${running.settings.root}\nPress Ctrl+C to stop.`);
+  let stopping = false;
+  const stop = async () => { if (!stopping) { stopping = true; await running.close(); } };
+  process.once('SIGINT', stop); process.once('SIGTERM', stop);
+  return running;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main().catch(error => { console.error(JSON.stringify({ error: error.message, status: error.status || 500, field: error.field })); process.exitCode = 1; });

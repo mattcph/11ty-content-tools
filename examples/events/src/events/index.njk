@@ -1,0 +1,12 @@
+---
+layout: content-tools/listing.njk
+title: Events
+contentType: listing
+eleventyExcludeFromCollections: true
+collectionKey: events
+pagination:
+  data: collections.events
+  size: 12
+  alias: entries
+permalink: /events/{% if pagination.pageNumber > 0 %}page/{{ pagination.pageNumber + 1 }}/{% endif %}
+---

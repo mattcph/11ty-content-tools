@@ -1,0 +1,4 @@
+{% for picture in images %}{% if picture.id == heroImage %}
+<figure class="ct-hero"><a href="{{ picture.src | escape }}" data-product-zoom><img src="{{ picture.src | escape }}" alt="{{ picture.alt | escape }}" width="{{ picture.width }}" height="{{ picture.height }}"></a>{% include 'content-tools/caption.njk' %}</figure>
+{% endif %}{% endfor %}
+{% if image and not images.length %}<figure class="ct-hero"><a href="{{ image | escape }}" data-product-zoom><img src="{{ image | escape }}" alt="{{ imageAlt | escape }}"></a></figure>{% endif %}

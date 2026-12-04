@@ -1,0 +1,28 @@
+---
+layout: content-tools/base.njk
+---
+<article class="ct-entry ct-blog">
+  <header>
+    {% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}
+    <h1>{{ title | escape }}</h1>
+    <p class="ct-meta">
+      <time datetime="{{ page.date.toISOString() }}">{{ page.date | contentToolsDate(timezone) }}</time>
+      {% if author %} · {% if authorProfile %}<a href="{{ authorProfile | escape }}" rel="author">{{ author | escape }}</a>{% else %}{{ author | escape }}{% endif %}{% endif %}
+      · {{ readingMinutes }} min read (estimated)
+    </p>
+    {% if categories.length %}<p class="ct-meta">Categories: {{ categories | join(', ') | escape }}</p>{% endif %}
+    <p class="ct-intro">{{ (introduction or description) | escape }}</p>
+  </header>
+  {% include 'content-tools/hero.njk' %}
+  <div class="ct-prose">{{ content | safe }}</div>
+  {% include 'content-tools/gallery.njk' %}
+  {% if authorBio %}<section class="ct-author"><h2>About {{ author | escape }}</h2><p>{{ authorBio | escape }}</p></section>{% endif %}
+</article>
+{% if relatedPosts %}
+  {% set related = collections.blog | contentToolsRelatedPosts(page.url, tags, categories) %}
+  {% if related.length %}
+    <aside class="ct-related"><h2>Related posts</h2><ul>
+      {% for post in related %}<li><a href="{{ post.url | escape }}">{{ post.data.title | escape }}</a></li>{% endfor %}
+    </ul></aside>
+  {% endif %}
+{% endif %}

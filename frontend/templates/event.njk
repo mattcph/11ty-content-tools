@@ -1,0 +1,20 @@
+---
+layout: content-tools/base.njk
+---
+<article class="ct-entry ct-event">
+  <header>
+    {% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}
+    <h1>{{ title | escape }}</h1>
+    <p class="ct-intro">{{ (introduction or description) | escape }}</p>
+  </header>
+  <dl class="ct-details">
+    <dt>Starts</dt><dd><time datetime="{{ starts | escape }}">{{ starts | contentToolsDate(timezone) }}</time></dd>
+    {% if ends %}<dt>Ends</dt><dd><time datetime="{{ ends | escape }}">{{ ends | contentToolsDate(timezone) }}</time></dd>{% endif %}
+    <dt>Timezone</dt><dd>{{ timezone | escape }}</dd>
+    <dt>Location</dt><dd>{{ location | escape }}</dd>
+  </dl>
+  {% if registrationUrl %}<p><a class="ct-button" href="{{ registrationUrl | escape }}">Register for this event</a></p>{% endif %}
+  {% include 'content-tools/hero.njk' %}
+  <div class="ct-prose">{{ content | safe }}</div>
+  {% include 'content-tools/gallery.njk' %}
+</article>

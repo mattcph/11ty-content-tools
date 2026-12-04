@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "source": "src",
+  "siteName": "Events example",
+  "siteUrl": "https://events.example.test",
+  "timezone": "Europe/Copenhagen",
+  "previewUrl": "http://127.0.0.1:8080/",
+  "collections": {
+    "events": {
+      "fields": [
+        {
+          "key": "organiser",
+          "label": "Organiser",
+          "type": "text",
+          "section": "details"
+        }
+      ]
+    }
+  },
+  "samples": {
+    "products": {
+      "data": {
+        "manufacturer": "template-review",
+        "productType": "template",
+        "status": "current"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+---
+layout: content-tools/base.njk
+---
+<h1>{{ title | escape }}</h1>
+<form id="product-filters" class="ct-filters" data-catalog="{{ contentTools.productCatalog | escape }}" hidden>
+<label>Search<input name="q" type="search" placeholder="Name, manufacturer or description"></label>
+<label>Manufacturer<select name="manufacturer" aria-label="Manufacturer"><option value="">All manufacturers</option>{% for option in collections.products | contentToolsFacet('manufacturer') %}<option value="{{ option.key | escape }}">{{ option.label | escape }}</option>{% endfor %}</select></label>
+<label>Product type<select name="type" aria-label="Product type"><option value="">All types</option>{% for option in collections.products | contentToolsFacet('productType') %}<option value="{{ option.key | escape }}">{{ option.label | escape }}</option>{% endfor %}</select></label>
+<label>Status<select name="status" aria-label="Status"><option value="current">Current</option><option value="all">All statuses</option>{% for key, label in contentToolsProducts.statuses %}{% if key != 'current' %}<option value="{{ key | escape }}">{{ label | escape }}</option>{% endif %}{% endfor %}</select></label><button type="reset">Clear filters</button></form>
+<p id="product-count" role="status" aria-live="polite">{{ collections.products.length }} products</p><p id="product-error" hidden></p><p id="product-empty" hidden>No matching products. Try clearing the filters.</p>
+<ul id="product-link-list" class="ct-cards">{% for item in collections.products %}<li>{% include 'content-tools/product-card.njk' %}</li>{% else %}<li>No products to show.</li>{% endfor %}</ul><div id="product-grid" class="ct-cards" hidden></div>
+<script type="module" src="/assets/content-tools/products.js"></script>

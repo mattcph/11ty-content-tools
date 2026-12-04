@@ -1,0 +1,4 @@
+{
+  "productTypes": { "template": "Template review fixture" },
+  "statuses": { "current": "Current", "discontinued": "Discontinued", "archived": "Archived" }
+}

@@ -1,0 +1,57 @@
+{
+  "name": "11ty-content-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone, site-configurable content wizards and Eleventy collection helpers",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "content-tools": "bin/content-tools.mjs"
+  },
+  "exports": {
+    "./eleventy": "./src/eleventy.mjs",
+    "./events": "./src/events.mjs",
+    "./news": "./src/news.mjs",
+    "./blog": "./src/blog.mjs",
+    "./server": "./src/server.mjs",
+    "./products": "./src/products.mjs",
+    "./authoring": "./src/authoring.mjs",
+    "./frontend": "./src/frontend.mjs",
+    "./samples": "./src/samples.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "examples/events/eleventy.config.mjs",
+    "examples/events/content-tools.config.json",
+    "examples/events/src",
+    "README.md",
+    "frontend",
+    "docs",
+    "samples",
+    "contributor-templates"
+  ],
+  "scripts": {
+    "start": "node bin/content-tools.mjs --site examples/events",
+    "events": "node bin/content-tools.mjs events --site examples/events",
+    "news": "node bin/content-tools.mjs basic-news --site examples/events",
+    "blog": "node bin/content-tools.mjs blog --site examples/events",
+    "dev:example": "eleventy --config=examples/events/eleventy.config.mjs --serve --port=8080",
+    "build:example": "node bin/build-example.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node --test test/browser/*.test.mjs",
+    "products": "node bin/content-tools.mjs products --site examples/events"
+  },
+  "dependencies": {
+    "@11ty/eleventy-plugin-rss": "3.1.0",
+    "js-yaml": "4.3.2",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "3.1.7",
+    "@playwright/test": "1.65.1"
+  }
+}

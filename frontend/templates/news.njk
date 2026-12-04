@@ -1,0 +1,5 @@
+---
+layout: content-tools/base.njk
+---
+<article class="ct-entry ct-news"><header>{% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}<h1>{{ title | escape }}</h1><p class="ct-meta"><time datetime="{{ page.date.toISOString() }}">{{ page.date | contentToolsDate(timezone) }}</time>{% if author %} · {{ author | escape }}{% endif %}</p><p class="ct-intro">{{ (introduction or description) | escape }}</p></header>
+{% include 'content-tools/hero.njk' %}<div class="ct-prose">{{ content | safe }}</div>{% include 'content-tools/gallery.njk' %}</article>

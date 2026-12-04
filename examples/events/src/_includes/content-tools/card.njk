@@ -1,0 +1,4 @@
+<article class="ct-card">{% if item.data.image %}<a href="{{ item.url | escape }}"><img src="{{ item.data.image | escape }}" alt="{{ item.data.imageAlt | escape }}" loading="lazy"></a>{% endif %}
+<h2><a href="{{ item.url | escape }}">{{ item.data.title | escape }}</a></h2>
+{% if collectionKey == 'events' %}<p class="ct-meta">{{ item.data.starts | contentToolsDate(item.data.timezone) }} · {{ item.data.location | escape }}</p>{% else %}{% include 'content-tools/metadata.njk' %}{% endif %}
+{% include 'content-tools/topics.njk' %}<p>{{ (item.data.introduction or item.data.description) | escape }}</p>{% if item.data.draft %}<p class="ct-notice">Draft preview</p>{% endif %}</article>

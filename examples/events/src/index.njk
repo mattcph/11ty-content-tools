@@ -1,0 +1,8 @@
+---
+layout: layouts/base.njk
+title: Events
+---
+<h1>Events</h1>
+<nav><a href="/news/">Basic News</a> · <a href="/blog/">Blog</a> · <a href="/products/">Products</a></nav>
+<p><a href="/events/feed.xml">Subscribe to events</a></p>
+<ul>{% for event in collections.events %}<li><a href="{{ event.url }}">{{ event.data.title | escape }}</a> · {{ event.data.starts | contentToolsDate(event.data.timezone) }}{% if event.data.draft %} · Draft{% endif %}</li>{% endfor %}</ul>

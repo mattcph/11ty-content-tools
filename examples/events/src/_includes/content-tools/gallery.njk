@@ -1,0 +1,2 @@
+<div class="ct-gallery">{% for picture in images %}{% if picture.id != heroImage %}<figure><a href="{{ picture.src | escape }}" data-product-zoom><img src="{{ picture.card | escape }}" alt="{{ picture.alt | escape }}" loading="lazy"></a>{% include 'content-tools/caption.njk' %}</figure>{% endif %}{% endfor %}
+{% if not images.length %}{% for picture in gallery %}<figure><a href="{{ picture.image | escape }}" data-product-zoom><img src="{{ picture.image | escape }}" alt="{{ picture.alt | escape }}" loading="lazy"></a></figure>{% endfor %}{% endif %}</div>

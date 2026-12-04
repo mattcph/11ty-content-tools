@@ -1,0 +1,100 @@
+NEWS SUBMISSION
+OCA contributor form v1
+
+Fill this in as text or print it. Keep labels. Add space or pages as needed.
+* = required for a new entry. UNKNOWN = a fact the editor must confirm.
+NONE = intentionally not supplied. KEEP = retain an existing value (updates only).
+REMOVE = clear an optional existing value. Blank never means delete.
+Contact details are private editorial information. Submitting does not publish.
+
+Contact name *
+[Your answer]
+
+Contact email * (For editorial follow-up, not publication.)
+[Your answer]
+
+New entry or update * (Write NEW or UPDATE.)
+[Your answer]
+
+Existing page URL (Required for UPDATE. Otherwise write NONE.)
+[Your answer]
+
+Headline *
+[Your answer]
+
+Introduction * (One to three sentences summarising the news.)
+[Your answer]
+
+
+Public byline (Name or organisation to display; or NONE.)
+[Your answer]
+
+Topics (One topic per line, or NONE.)
+[Your answer]
+
+Main copy * (Full public text, or ATTACHED / KEEP.)
+[Your answer]
+
+
+
+
+
+Copy attachment filename (Required if Main copy says ATTACHED; otherwise NONE.)
+[Your answer]
+
+Publication timing * (APPROVAL: editor chooses; NOT BEFORE: complete the next field; or UNKNOWN.)
+[Your answer]
+
+Not before date and time (For NOT BEFORE: YYYY-MM-DD HH:MM and IANA timezone. Otherwise NONE.)
+[Your answer]
+
+Original release date (Only if this material was already published. Retain the known precision; otherwise NONE.)
+[Your answer]
+
+Source URLs or filenames * (Product page, press release, supplied document or named source. Identify sources for quotes and technical claims.)
+[Your answer]
+
+
+Facts or questions to resolve * (List missing or uncertain facts, or write NONE.)
+[Your answer]
+
+
+Image filenames in order * (Exact filenames, one per line; NONE or KEEP where allowed.)
+[Your answer]
+
+Main image filename (Choose independently of order. Or write EDITOR CHOOSE, NONE or KEEP.)
+[Your answer]
+
+Exact filename
+[Your answer]
+
+Visible image description (Describe what is shown. This supplies alt text.)
+[Your answer]
+
+
+Caption and credit (Caption = ...; credit = ...; use NONE for either unused part.)
+[Your answer]
+
+Permission to publish (YES, NO or UNKNOWN; name the owner or give a licence/source link.)
+[Your answer]
+
+Exact filename
+[Your answer]
+
+Visible image description (Describe what is shown. This supplies alt text.)
+[Your answer]
+
+
+Caption and credit (Caption = ...; credit = ...; use NONE for either unused part.)
+[Your answer]
+
+Permission to publish (YES, NO or UNKNOWN; name the owner or give a licence/source link.)
+[Your answer]
+
+IMAGE NOTES
+Attach originals separately: JPEG, PNG, WebP or GIF; at most 16 files, 10 MB and 40 megapixels each.
+GIF is converted to a static image. Copy Image 1/2 fields for more files.
+New Products require at least one usable image. Images are optional for other types.
+Name the main image independently of gallery order, or explicitly delegate with EDITOR CHOOSE.
+Do not include private meeting links, passwords or access codes.
+Send this completed form and all named attachments together.

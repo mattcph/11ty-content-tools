@@ -1,0 +1,12 @@
+---
+layout: content-tools/listing.njk
+title: Blog
+contentType: listing
+eleventyExcludeFromCollections: true
+collectionKey: blog
+pagination:
+  data: collections.blog
+  size: 12
+  alias: entries
+permalink: /blog/{% if pagination.pageNumber > 0 %}page/{{ pagination.pageNumber + 1 }}/{% endif %}
+---
