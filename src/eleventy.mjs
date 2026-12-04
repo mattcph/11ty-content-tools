@@ -1,5 +1,5 @@
 import { rssPlugin } from '@11ty/eleventy-plugin-rss';
-import { isPublic, isDiscoverable, publicationTime, isLegacyReview } from './core/dates.mjs';
+import { isPublic, isDiscoverable, publicationTime, isLegacyReview, formatDate } from './core/dates.mjs';
 export { isPublic, isDiscoverable };
 export { loadConfig, loadConfigs } from './core/config.mjs';
 import { readingMinutes, relatedPosts } from './blog.mjs';
@@ -85,7 +85,7 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
       if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Public URLs must use http or https.');
       return url.href;
     });
-    config.addFilter('contentToolsDate', (value, zone = state.settings[0].timezone) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', ...(typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) ? {timeZone:'UTC'} : {timeStyle:'short',timeZone:zone}) }).format(new Date(value)));
+    config.addFilter('contentToolsDate', (value, zone = state.settings[0].timezone) => formatDate(value, zone, state.settings[0].dateFormat));
     config.addFilter('contentToolsRelatedPosts', (items, url, tags, categories, limit) => relatedPosts(items || [], url, tags, categories, limit, state.now()));
   } else if (state.preview !== preview) throw new Error('All content types must use the same preview mode.');
   for (const type of selected) {

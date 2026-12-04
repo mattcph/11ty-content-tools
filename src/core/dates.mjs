@@ -62,3 +62,15 @@ export function isLegacyReview(settings, data, slug) {
     && !data.sampleId && !data.example && !data.draft && data.published !== false
     && isPublic({ ...data, contentStatus: undefined });
 }
+
+// The date as a page shows it. `long` is "4 December 2026" (with the time when there is one), `iso` is "2026-12-04" (with " 14:30").
+// A value that is only a date has no time or zone to apply.
+export const dateFormats = ['long', 'iso'];
+export function formatDate(value, zone, style = 'long') {
+  const dateOnly = typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value);
+  if (style === 'iso') {
+    const p = parts(new Date(value), dateOnly ? 'UTC' : zone), day = `${p.year}-${p.month}-${p.day}`;
+    return dateOnly ? day : `${day} ${p.hour}:${p.minute}`;
+  }
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', ...(dateOnly ? { timeZone: 'UTC' } : { timeStyle: 'short', timeZone: zone }) }).format(new Date(value));
+}

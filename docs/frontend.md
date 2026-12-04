@@ -125,3 +125,13 @@ The [Events and Blog guide](events-and-blog.md) explains the stored data and pro
 The original OCA site retains its detail layout, directory, cards, search scripts, image zoom, registry-derived filters, and `/oca-aes70-products/` addresses. Its catalogue plugin uses shared publication validation without registering a second `products` collection. Existing undated products remain valid.
 
 The image build supports both numbered legacy originals and shared stable-ID galleries. Text-only edits preserve legacy image URLs and skip conversion. Changing legacy gallery order, alt text, selection or uploaded images converts that record into a managed gallery; old originals remain intact. Managed derivatives are generated during the save and are not overwritten by the legacy image builder. Unchanged legacy derivatives are reused instead of rebuilding the entire catalogue.
+
+## Date format
+
+Dates on the pages are shown as `4 December 2026` (with the time, `4 December 2026 at 14:30`, where there is one). To show them as `2026-12-04` (with `2026-12-04 14:30`), set `dateFormat` to `iso` in `content-tools.config.json`:
+
+```json
+{ "schema": 1, "dateFormat": "iso" }
+```
+
+`long` is the default. It applies to every page the templates and the `contentToolsDate` filter draw; the dates stored in the files are not changed.
