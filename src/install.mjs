@@ -51,6 +51,17 @@ async function readIf(root, path) {
   return await exists(file) ? readFile(file, 'utf8') : null;
 }
 
+// Does any file of the site's own includes (not the package's templates) contain this text?
+async function includesText(root, source, text) {
+  const folder = await sitePath(root, `${source}/_includes`);
+  if (!await exists(folder)) return false;
+  for (const name of await readdir(folder, { recursive: true })) {
+    if (name.split('/')[0] === 'content-tools' || !/\.(njk|html|md)$/.test(name)) continue;
+    if ((await readFile(join(folder, name), 'utf8').catch(() => '')).includes(text)) return true;
+  }
+  return false;
+}
+
 // Does any page already list this collection? A site with its own landing page keeps it and gets no second one.
 async function hasLanding(root, source, key) {
   const folder = await sitePath(root, source);
@@ -100,7 +111,8 @@ export async function installSite(site, { collections = Object.keys(kinds), land
   // The feeds need the site's address and the build stops without one, so a new config always has one: the one given, or an obvious stand-in.
   const written = await add('content-tools.config.json', `${JSON.stringify({ schema: 1, source, ...(name ? { siteName: name } : {}), siteUrl: siteUrl || placeholderUrl }, null, 2)}\n`);
   if (written ? !siteUrl : !settings[collections[0]]?.siteUrl) plan.notes.push('Set siteUrl in content-tools.config.json to the address the site is published at. The feeds use it, and the build stops without one.');
-  const ownSitemap = (await Promise.all(sitemapFiles.map(file => readIf(root, `${source}/${file}`)))).some(text => text !== null);
+  const sitemaps = await Promise.all(sitemapFiles.map(async file => ({ path: `${source}/${file}`, text: await readIf(root, `${source}/${file}`) })));
+  const ownSitemap = sitemaps.find(item => item.text !== null);
   await add(pluginPath, pluginFile(collections, !ownSitemap));
   for (const key of collections) {
     await add(`${source}/${settings[key].folder}/${key}.11tydata.js`, dataFile(key, settings[key]));
@@ -127,8 +139,16 @@ export async function installSite(site, { collections = Object.keys(kinds), land
 
   const dependencies = JSON.parse(await readIf(root, 'package.json') || '{}');
   if (!{ ...dependencies.dependencies, ...dependencies.devDependencies }['11ty-content-tools']) plan.notes.push('package.json does not list 11ty-content-tools. Add it with npm install --save-dev, using the address you installed it from.');
-  if (ownSitemap) plan.notes.push('The site has its own sitemap, so the plugin does not write /sitemap.xml. In yours, use publicEntries and sitemapXml from 11ty-content-tools/eleventy to list the same pages.');
-  plan.notes.push('To link the feeds from your pages, add this to the head of your page layout: {% for feed in contentTools.feeds %}<link rel="alternate" type="application/rss+xml" title="{{ feed.label | escape }}" href="{{ feed.path | escape }}">{% endfor %}');
-  if (await exists(await sitePath(root, `${source}/_includes/layouts`))) plan.notes.push('The templates in _includes/content-tools use their own page frame (content-tools/base.njk). To use your own layout, change the layout line at the top of each template, or point the data files at your own layouts.');
+  // What is still open, looked for in the site each time, so a note goes away once it is done.
+  const layoutsFolder = `${source}/_includes/layouts`;
+  const ownLayouts = await exists(await sitePath(root, layoutsFolder));
+  const dataFiles = await Promise.all(collections.map(async key => {
+    const path = `${source}/${settings[key].folder}/${key}.11tydata.js`;
+    return { path, text: await readIf(root, path) ?? dataFile(key, settings[key]) };
+  }));
+  const plain = dataFiles.filter(item => /layout:\s*'content-tools\//.test(item.text)), own = dataFiles.filter(item => !plain.includes(item));
+  if (ownLayouts && plain.length) plan.notes.push(`${plain.map(item => item.path).join(', ')} use${plain.length === 1 ? 's' : ''} the plain templates in ${source}/_includes/content-tools. To use your own page layout, change the layout line in ${plain.length === 1 ? 'it' : 'each'}.`);
+  if (own.length && !await includesText(root, source, 'contentTools.feeds')) plan.notes.push(`The feed links are not in your page layout yet. Add them to the head of ${await readIf(root, `${layoutsFolder}/base.njk`) === null ? `your layout in ${layoutsFolder}` : `${layoutsFolder}/base.njk`}. The snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`);
+  if (ownSitemap && !/sitemapXml|publicEntries/.test(ownSitemap.text)) plan.notes.push(`${ownSitemap.path} does not list your News, Events and Blog pages. Use publicEntries and sitemapXml from 11ty-content-tools/eleventy in it.`);
   return plan;
 }

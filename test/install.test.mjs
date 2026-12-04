@@ -79,8 +79,21 @@ test('files that are already there are kept, a site with its own landing page an
   assert.ok(!plan.created.includes('src/news/index.njk'), 'its own landing page is used');
   assert.ok(plan.created.includes('src/events/index.njk'));
   assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /sitemap: false/);
-  assert.ok(plan.notes.some(note => /own sitemap/.test(note)));
-  assert.ok(plan.notes.some(note => /own layout/.test(note)));
+  assert.ok(plan.notes.some(note => /^src\/sitemap\.11ty\.js does not list your News, Events and Blog pages/.test(note)));
+  assert.ok(plan.notes.some(note => /^src\/events\/events\.11tydata\.js, src\/blog\/blog\.11tydata\.js use the plain templates/.test(note)), 'the two data files that still use the plain templates are named');
+  assert.ok(plan.notes.some(note => /^The feed links are not in your page layout yet\. Add them to the head of src\/_includes\/layouts\/base\.njk/.test(note)), 'news has a layout of its own, so its pages need the feed links from the site layout');
+});
+
+test('a note goes away once it is done, and a site with no layouts of its own gets none', async t => {
+  const root = await site(t, { 'src/_includes/layouts/base.njk': '<html><head></head></html>\n', 'src/sitemap.11ty.js': 'export default class {}\n' });
+  await installSite(root);
+  const open = (await installSite(root)).notes;
+  assert.equal(open.length, 2, 'the plain templates and the sitemap are open; the feeds come with the plain templates');
+  for (const key of ['news', 'events', 'blog']) await writeFile(join(root, `src/${key}/${key}.11tydata.js`), `export default { layout: 'layouts/${key}.njk' };\n`);
+  await writeFile(join(root, 'src/_includes/layouts/base.njk'), '<html><head>{% for feed in contentTools.feeds %}{% endfor %}</head></html>\n');
+  await writeFile(join(root, 'src/sitemap.11ty.js'), "import { sitemapXml } from '11ty-content-tools/eleventy';\nexport default class {}\n");
+  assert.deepEqual((await installSite(root)).notes, []);
+  assert.deepEqual((await installSite(await site(t))).notes, ['Set siteUrl in content-tools.config.json to the address the site is published at. The feeds use it, and the build stops without one.']);
 });
 
 test('a config that does not list its plugins in one line is not edited, and the note says what to add', async t => {
