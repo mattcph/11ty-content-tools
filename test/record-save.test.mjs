@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { fixture, existing, payload } from './helpers.mjs';
 import { loadConfig } from '../src/core/config.mjs';
 import { hash } from '../src/core/files.mjs';
@@ -59,4 +60,30 @@ test('product references and local documents are checked before the required ima
   await assert.rejects(saveRecord(settings, product({ documents: [{ title: 'Missing document', url: '/assets/missing.pdf' }] })), { message: 'A linked local document does not exist.' });
   await assert.rejects(saveRecord(settings, product({})), { message: 'Add at least one product image.' });
   await assert.rejects(readRecord(settings, 'product'), { code: 'ENOENT' });
+});
+
+test('duplicate image identity is refused before a later image alt-text error', async t => {
+  const { root, settings } = await fixture(t);
+  const bytes = await readFile(new URL('../samples/image-1.png', import.meta.url));
+  const saved = await saveRecord(settings, payload({ images: [{ source: 'new', clientId: 'image', data: bytes.toString('base64'), alt: 'An image.' }] }));
+  const before = await readFile(join(root, 'src/events/test-event.md'));
+  await assert.rejects(saveRecord(settings, existing(saved, { images: [saved.images[0], { ...saved.images[0], alt: '' }] })),
+    { message: 'The same image was added twice.' });
+  assert.deepEqual(await readFile(join(root, 'src/events/test-event.md')), before);
+});
+
+test('validation and staged raster output retain resized and auto-oriented dimensions', async t => {
+  const { root, settings } = await fixture(t);
+  for (const [slug, image, expected] of [
+    ['large', sharp({ create: { width: 2300, height: 1700, channels: 3, background: '#276abc' } }).png(), [1600, 1183]],
+    ['oriented', sharp({ create: { width: 3000, height: 1600, channels: 3, background: '#276abc' } }).jpeg().withMetadata({ orientation: 6 }), [853, 1600]]
+  ]) {
+    const bytes = await image.toBuffer();
+    const input = payload({ data: { ...payload().data, slug }, images: [{ source: 'new', clientId: 'image', data: bytes.toString('base64'), alt: 'An image.' }] });
+    const checked = await saveRecord(settings, structuredClone(input), { dryRun: true });
+    const saved = await saveRecord(settings, input);
+    for (const record of [checked, saved]) assert.deepEqual([record.data.images[0].width, record.data.images[0].height], expected);
+    const rendered = await sharp(join(root, `src${saved.data.images[0].src}`)).metadata();
+    assert.deepEqual([rendered.width, rendered.height], expected);
+  }
 });
