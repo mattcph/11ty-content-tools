@@ -1,19 +1,11 @@
-import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { exists, hash, InputError, parent, sitePath } from './files.mjs';
-import { loadConfig } from './config.mjs';
+import { readJournal, writeJournal } from './save-journal.mjs';
 
 const pathFrom = (root, path) => relative(root, path).split(sep).join('/');
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; } };
-const relativePath = value => typeof value === 'string' && value.split('/').every(part => part && !['.', '..'].includes(part) && !part.includes('\\'));
-const validFingerprint = value => value === null || (typeof value === 'string' && /^(file|directory):[a-f0-9]{64}$/.test(value));
-async function writeJournal(stage, journal) {
-  const file = join(stage, 'journal.new');
-  const handle = await open(file, 'w');
-  try { await handle.writeFile(JSON.stringify(journal)); await handle.sync(); } finally { await handle.close(); }
-  await rename(file, join(stage, 'journal.json'));
-}
 async function fingerprint(file) {
   let info;
   try { info = await lstat(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
@@ -80,21 +72,7 @@ async function recoverStages(settings) {
     const prefix = `.content-tools/staging/${entry.name}/`, stage = await sitePath(settings.root, prefix.slice(0,-1));
     const file = await sitePath(settings.root, prefix + 'journal.json');
     if (await exists(file)) {
-      const journal = JSON.parse(await readFile(file, 'utf8'));
-      if (!journal || ![1, 2].includes(journal.version) || !Array.isArray(journal.steps) || typeof journal.complete !== 'boolean') throw new InputError('The interrupted save journal needs manual recovery. Its files were preserved.', 409);
-      // v1 did not record installed-content fingerprints, so it cannot distinguish its output from a later edit.
-      if (journal.version === 1 && !journal.complete) throw new InputError('The interrupted save uses an older journal. Its files were preserved for manual recovery.', 409);
-      const scope = await loadConfig(settings.root, journal.collection || 'events');
-      for (const step of journal.steps) {
-        const stagedPath = value => relativePath(value) && value.startsWith(prefix);
-        if (!step || !relativePath(step.to) || !stagedPath(step.previous) || (step.from !== null && !stagedPath(step.from))
-          || (journal.version === 2 && (!validFingerprint(step.before) || !validFingerprint(step.after)))) throw new InputError('The interrupted save journal needs manual recovery. Its files were preserved.', 409);
-        const record = step.to.startsWith(`${scope.source}/${scope.folder}/`) && /^[a-z0-9-]+\.md$/.test(step.to.split('/').at(-1));
-        const image = [scope.originals, `${scope.source}/${scope.media}`].some(base => new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}/[a-f0-9]{24}$`).test(step.to));
-        const product = scope.collection === 'products' && (step.to === scope.manufacturers || (step.to.startsWith(`${scope.archive}/`) && /^[a-f0-9-]{36}$/.test(step.to.slice(scope.archive.length + 1))) || [scope.legacyOriginals, `${scope.source}/${scope.media}`].filter(Boolean).some(base => step.to.startsWith(`${base}/`) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(step.to.slice(base.length + 1))));
-        const sources = step.to === `${scope.sources}/${step.to.split('/').at(-1)}` && /^[a-f0-9]{24}\.json$/.test(step.to.split('/').at(-1));
-        if ((!record && !image && !product && !sources) || !step.previous.startsWith(prefix) || (step.from && !step.from.startsWith(prefix))) throw new InputError('The interrupted save journal has an unexpected path. Its files were preserved.', 409);
-      }
+      const journal = await readJournal(settings, prefix, file);
       if (!journal.complete) await rollback(settings.root, journal);
     }
     await rm(stage, { recursive: true, force: true });

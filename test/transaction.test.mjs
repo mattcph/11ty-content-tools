@@ -158,3 +158,43 @@ test('a later target changed before its commit is preserved while earlier steps 
   assert.equal(await readFile(later, 'utf8'), 'External bytes identical to the plan.');
   assert.equal(existsSync(join(root, '.content-tools/write.lock')), false);
 });
+
+test('malformed journal shapes and paths are refused before any recovery file changes', async t => {
+  const { root, settings } = await fixture(t);
+  const prefix = '.content-tools/staging/00000000-0000-4000-8000-000000000001';
+  await mkdir(join(root, prefix), { recursive: true });
+  await writeFile(join(root, 'src/events/old.md'), 'A newer external edit.');
+  await writeFile(join(root, prefix, 'backup-0'), 'Original bytes.');
+  await writeFile(join(root, '.content-tools/write.lock'), JSON.stringify({ pid: 2147483647 }));
+  const base = { version: 2, complete: false, collection: 'events', steps: [{ to: 'src/events/old.md', from: `${prefix}/new.md`, previous: `${prefix}/backup-0`, before: `file:${'a'.repeat(64)}`, after: `file:${'b'.repeat(64)}` }] };
+  for (const change of [
+    journal => { journal.version = 3; },
+    journal => { journal.complete = 'false'; },
+    journal => { journal.steps[0].before = 'unknown'; },
+    journal => { journal.steps[0].previous = `${prefix}/../backup-0`; },
+    journal => { journal.steps[0].from = 'src/events/unrelated.md'; },
+    journal => { journal.steps[0].to = 'src/events/../../unrelated.md'; },
+    journal => { journal.steps[0].to = 'package.json'; }
+  ]) {
+    const journal = structuredClone(base);
+    change(journal);
+    await writeFile(join(root, prefix, 'journal.json'), JSON.stringify(journal));
+    const before = await siteFiles(root);
+    await assert.rejects(recoverInterruptedSave(settings), { status: 409, message: /journal.*manual recovery|unexpected path/ });
+    assert.deepEqual(await siteFiles(root), before);
+  }
+});
+
+test('completed legacy journals can be cleaned without rolling back committed content', async t => {
+  const { root, settings } = await fixture(t);
+  const stage = join(root, '.content-tools/staging/00000000-0000-4000-8000-000000000001');
+  await mkdir(stage, { recursive: true });
+  await writeFile(join(stage, 'journal.json'), JSON.stringify({ version: 1, complete: true, collection: 'events', steps: [] }));
+  await writeFile(join(stage, 'backup-0'), 'An obsolete backup.');
+  await writeFile(join(root, 'src/events/old.md'), 'Committed content.');
+  await writeFile(join(root, '.content-tools/write.lock'), JSON.stringify({ pid: 2147483647 }));
+  await recoverInterruptedSave(settings);
+  assert.equal(await readFile(join(root, 'src/events/old.md'), 'utf8'), 'Committed content.');
+  assert.equal(existsSync(stage), false);
+  assert.equal(existsSync(join(root, '.content-tools/write.lock')), false);
+});
