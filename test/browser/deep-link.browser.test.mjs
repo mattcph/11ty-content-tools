@@ -20,14 +20,25 @@ test('a link that names an entry opens it for editing, and a link that names non
     return page;
   };
   // The entry is opened with its fields filled in, and the entry is not kept in the address.
-  const linked = await open('?collection=events&slug=test-event');
+  const linked = await open('?collection=events&slug=test-event&embedded=1');
   await linked.getByRole('status').filter({ hasText: 'Loaded' }).waitFor();
   assert.equal(await linked.getByLabel('Title', { exact: true }).inputValue(), 'Test event');
   assert.equal(new URL(linked.url()).search, '?collection=events');
+  // The link has given the entry its type, so the form offers no way to change it.
+  assert.equal(await linked.locator('#type-picker').isVisible(), false);
+  assert.equal(await linked.locator('#back-to-tools').isVisible(), false, 'the link leaves nothing to go back to');
+  assert.equal(await linked.locator('#collection-title').isVisible(), false, 'the list beside it names the tool');
+  for (const id of ['#record-search', '#record-filter', '#records', '#load']) assert.equal(await linked.locator(id).isVisible(), false, `${id}: the entry is already loaded`);
+  assert.equal(await linked.locator('#new').isVisible(), true);
   // A link to the collection alone is still the blank form.
-  const blank = await open('?collection=events');
+  const blank = await open('?collection=events&embedded=1');
   await blank.locator('#editor').waitFor({ state: 'visible' });
   assert.equal(await blank.getByLabel('Title', { exact: true }).inputValue(), '');
+  assert.equal(await blank.locator('#type-picker').isVisible(), false);
+  // The same link without it is the form on its own, with its title, its type and the way back.
+  const alone = await open('?collection=events');
+  await alone.locator('#editor').waitFor({ state: 'visible' });
+  for (const id of ['#type-picker', '#back-to-tools', '#collection-title', '#record-search', '#records', '#load']) assert.equal(await alone.locator(id).isVisible(), true, id);
   // A name no entry has is said, and the form stays blank.
   const missing = await open('?collection=events&slug=nothing-here');
   await missing.locator('#error').filter({ hasText: 'There is no event named nothing-here.' }).waitFor();

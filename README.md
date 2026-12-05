@@ -23,7 +23,7 @@ npm start
 
 The service opens on a landing page with a grid of cards. Each card has a heading, a short description and a button. Events, Basic News, Blog and Products open the corresponding form.
 
-Each form has **Back to tools** navigation and a **Content type** selector. Leaving unsaved edits asks before discarding them. All tools share the same service and site preview.
+Each form has **Back to tools** navigation and a **Content type** selector, except when it is opened by a link that ends its query with `embedded=1` (SCMS does this, showing each form beside its own list): the form then has no title, no choice of type, nowhere to go back to, and no Find records, Existing item or Load: the link has chosen and loaded the entry. Leaving unsaved edits asks before discarding them. All tools share the same service and site preview.
 
 For a direct form link, use `npm run events`, `npm run news`, `npm run blog` or `npm run products`. The standalone CLI accepts `content-tools --site <folder>` (or `content-tools serve --site <folder>`) for the landing page, and `content-tools events|basic-news|blog|products --site <folder>` for a named form. The alias `news` also selects Basic News. Direct `?collection=events`, `?collection=news` `?collection=blog` and `?collection=products` links continue to work within the local session. Adding `&slug=<name>` (for example `?collection=events&slug=summer-fair`) opens that item for editing, as choosing it in **Existing item** and pressing **Load** does; a name that no item has is said in an error, and the form stays blank.
 

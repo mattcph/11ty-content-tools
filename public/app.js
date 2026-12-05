@@ -2,6 +2,8 @@ import { getDraft, putDraft, deleteDraft } from './drafts.js';
 const $ = selector => document.querySelector(selector);
 const initialCollection = new URLSearchParams(location.search).get('collection') || '';
 // A link that names an entry as well (?collection=events&slug=summer-fair) opens that entry, as choosing it in the list and pressing Load does.
+// SCMS shows each form beside its own list and says so (`embedded=1`): the form then has no title, no choice of type and nowhere to go back to.
+const embedded = new URLSearchParams(location.search).get('embedded') === '1';
 const initialSlug = new URLSearchParams(location.search).get('slug') || '';
 const token = location.hash.slice(1) || sessionStorage.getItem('content-tools-token') || '';
 if (token) sessionStorage.setItem('content-tools-token', token);
@@ -240,7 +242,9 @@ async function loadCollection(collection = '') {
   try {
     const [next, list] = await Promise.all([request('/api/meta'+query), request('/api/records'+query)]);
     meta = next; activeCollection = meta.collection;
-    $('#landing').hidden = true; $('#workspace').hidden = false; $('#type-picker').hidden = false;
+    $('#landing').hidden = true; $('#workspace').hidden = false; $('#type-picker').hidden = embedded; $('#back-to-tools').parentElement.hidden = embedded; $('#collection-title').parentElement.hidden = embedded;
+    // The entry is chosen and loaded by the link, so there is nothing to find or load; New and the sample button stay.
+    document.querySelector('.record-search').hidden = embedded; $('#records').closest('label').hidden = embedded; $('#load').hidden = embedded;
     history.replaceState(null, '', `${location.pathname}?collection=${encodeURIComponent(activeCollection)}`);
     $('#site-name').textContent = meta.siteName; $('#collection-title').textContent = meta.label; document.title = `${meta.label} · Content tools`;
     $('#content-type').replaceChildren(...meta.collections.map(item => new Option(item.label, item.key))); $('#content-type').value = meta.collection;
