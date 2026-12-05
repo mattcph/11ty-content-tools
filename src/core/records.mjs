@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -8,7 +8,7 @@ import { stageImages } from './media.mjs';
 import { markdownImages } from './content.mjs';
 import { legacyProductImages, isLegacyOriginal, productImageFields } from './product-images.mjs';
 import { refreshSettings } from './registries.mjs';
-import { commitOrPlan, lockFor } from './transaction.mjs';
+import { commitOrPlan, withWriteStage } from './transaction.mjs';
 
 const recordPath = (settings, slug) => `${settings.source}/${settings.folder}/${slugOf(slug)}.md`;
 const storageOf = id => hash(id).slice(0, 24);
@@ -53,11 +53,7 @@ export async function imageBytes(settings, slug, imageId, variant) {
 
 export async function saveRecord(settings, payload, options = {}) {
   if (!isObject(payload) || !isObject(payload.data)) throw new InputError(`Provide ${settings.singular} data.`);
-  const release = await lockFor(settings, options);
-  const stage = await sitePath(settings.root, `.content-tools/staging/${randomUUID()}`);
-  let preserve = false;
-  try {
-    await mkdir(stage, { recursive: true });
+  return withWriteStage(settings, async stage => {
     let previous = null;
     if (payload.originalSlug) {
       try { previous = await readRecord(settings, payload.originalSlug); } catch (e) { if (e.code === 'ENOENT') throw new InputError(`This ${settings.singular} was removed. Reload the list.`, 409); throw e; }
@@ -120,8 +116,7 @@ export async function saveRecord(settings, payload, options = {}) {
     // A plan has not written the file, so the record is read from the text that would be written.
     const saved = options.plan ? await recordFromText(settings, data.slug, sourceText) : await readRecord(settings, data.slug);
     return { ...saved, url: data.permalink || `${settings.urlPrefix}${data.slug}/` };
-  } catch (e) { preserve = Boolean(e.keepRecovery); throw e; }
-  finally { if (!preserve) await rm(stage, { recursive: true, force: true }); await release(preserve); }
+  }, options);
 }
 
 // Takes an entry away with what it keeps: its file, its images (the originals and the sizes made from them), the report about it, and, where the site names a
@@ -129,11 +124,7 @@ export async function saveRecord(settings, payload, options = {}) {
 export async function removeRecord(settings, payload, options = {}) {
   if (!isObject(payload)) throw new InputError(`Choose ${settings.singular} to remove.`);
   const slug = slugOf(payload.slug);
-  const release = await lockFor(settings, options);
-  const stage = await sitePath(settings.root, `.content-tools/staging/${randomUUID()}`);
-  let preserve = false;
-  try {
-    await mkdir(stage, { recursive: true });
+  return withWriteStage(settings, async stage => {
     let record;
     try { record = await readRecord(settings, slug); } catch (e) { if (e.code === 'ENOENT') throw new InputError(`This ${settings.singular} was removed already. Reload the list.`, 409); throw e; }
     if (payload.etag !== undefined && payload.etag !== record.etag) throw new InputError(`This ${settings.singular} changed after you opened it. Reload before removing it.`, 409);
@@ -150,6 +141,5 @@ export async function removeRecord(settings, payload, options = {}) {
     }
     await commitOrPlan(settings, steps, stage, options);
     return { slug, removed: steps.length };
-  } catch (e) { preserve = Boolean(e.keepRecovery); throw e; }
-  finally { if (!preserve) await rm(stage, { recursive: true, force: true }); await release(preserve); }
+  }, options);
 }

@@ -1,5 +1,6 @@
 import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { exists, InputError, parent, sitePath } from './files.mjs';
 import { loadConfig } from './config.mjs';
 
@@ -74,7 +75,7 @@ export async function recoverInterruptedSave(settings) {
   let claim;
   try { claim = await open(claimPath, 'wx'); } catch (e) { if (e.code === 'EEXIST') throw new InputError('Save recovery is already in progress. Its files were preserved.', 409); throw e; }
   try { await recoverStages(settings); await rm(file); }
-  finally { await claim.close(); await rm(claimPath, { force: true }); }
+  finally { try { await claim.close(); } finally { await rm(claimPath, { force: true }); } }
 }
 export async function acquireWriteLock(settings) {
   await recoverInterruptedSave(settings);
@@ -87,8 +88,8 @@ export async function acquireWriteLock(settings) {
   try {
     if (await exists(recovery)) throw new InputError('Save recovery is in progress. Try again when it finishes.', 409);
     await lock.writeFile(JSON.stringify({ pid: process.pid })); await lock.sync();
-  } catch (e) { await lock.close(); await rm(file, { force: true }); throw e; }
-  return async preserve => { await lock.close(); if (!preserve) await rm(file, { force: true }); };
+  } catch (e) { try { await lock.close(); } finally { await rm(file, { force: true }); } throw e; }
+  return async preserve => { try { await lock.close(); } finally { if (!preserve) await rm(file, { force: true }); } };
 }
 
 // ---- planning: the files a change would write, for a host that commits them itself ----
@@ -139,4 +140,21 @@ export async function commitOrPlan(settings, steps, stage, options = {}) {
 // The write lock of a change that is committed here; a plan takes none (the host that commits it makes its changes one at a time).
 export async function lockFor(settings, options = {}) {
   return options.plan ? async () => {} : acquireWriteLock(settings);
+}
+
+/** Own the lock and scratch folder together, including failures before staging or during cleanup. */
+export async function withWriteStage(settings, work, options = {}) {
+  const release = await lockFor(settings, options);
+  let stage, preserve = false;
+  try {
+    stage = await sitePath(settings.root, `.content-tools/staging/${randomUUID()}`);
+    await mkdir(stage, { recursive: true });
+    return await work(stage);
+  } catch (error) {
+    preserve = Boolean(error.keepRecovery);
+    throw error;
+  } finally {
+    try { if (stage && !preserve) await rm(stage, { recursive: true, force: true }); }
+    finally { await release(preserve); }
+  }
 }

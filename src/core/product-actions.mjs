@@ -2,17 +2,13 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { exists, hash, InputError, isObject, parseMarkdown, sitePath, slugOf } from './files.mjs';
-import { commitOrPlan, lockFor } from './transaction.mjs';
+import { commitOrPlan, withWriteStage } from './transaction.mjs';
 import { readRecord } from './records.mjs';
 import { productLookups } from './product-registries.mjs';
 
 async function transaction(settings, work, options = {}) {
   if (settings.collection !== 'products') throw new InputError('Choose Products for this operation.');
-  const release = await lockFor(settings, options), stage = await sitePath(settings.root, `.content-tools/staging/${randomUUID()}`);
-  let preserve = false;
-  try { await mkdir(stage, { recursive: true }); return await work(stage); }
-  catch (error) { preserve = Boolean(error.keepRecovery); throw error; }
-  finally { if (!preserve) await rm(stage, { recursive: true, force: true }); await release(preserve); }
+  return withWriteStage(settings, work, options);
 }
 export async function addManufacturer(settings, payload, options = {}) {
   return transaction(settings, async stage => {
