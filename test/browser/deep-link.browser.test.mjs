@@ -29,7 +29,7 @@ test('a link that names an entry opens it for editing, and a link that names non
   assert.equal(await linked.locator('#back-to-tools').isVisible(), false, 'the link leaves nothing to go back to');
   assert.equal(await linked.locator('#collection-title').isVisible(), false, 'the list beside it names the tool');
   for (const id of ['#record-search', '#record-filter', '#records', '#load']) assert.equal(await linked.locator(id).isVisible(), false, `${id}: the entry is already loaded`);
-  assert.equal(await linked.locator('#new').isVisible(), true);
+  for (const id of ['#new', '#create-sample', '#archive-product', '#archive-panel']) assert.equal(await linked.locator(id).isVisible(), false, `${id}: the list beside it does that`);
   // A link to the collection alone is still the blank form.
   const blank = await open('?collection=events&embedded=1');
   await blank.locator('#editor').waitFor({ state: 'visible' });

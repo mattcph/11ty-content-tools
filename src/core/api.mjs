@@ -1,7 +1,7 @@
 // What the tools do, as a list of operations that a host calls: the package's own server (which commits what they write) and SCMS (which asks for plans of the
 // files, and commits them itself). Each read answers data, or `{ bytes }` for an image. Each write is told `options`, and with `options.plan` it writes nothing
 // and leaves `options.plan.writes` (see planSteps in transaction.mjs).
-import { imageBytes, listRecords, readRecord, saveRecord } from './records.mjs';
+import { imageBytes, listRecords, readRecord, removeRecord, saveRecord } from './records.mjs';
 import { addManufacturer, archiveProduct, listArchives, restoreProduct } from './product-actions.mjs';
 import { createSample, draftFromSample } from '../samples.mjs';
 import { hash } from './files.mjs';
@@ -24,6 +24,7 @@ export const writeOps = {
   sample: (active, body, options) => createSample(active, { plan: options.plan }),
   'draft-from-sample': (active, body, options) => draftFromSample(active, body?.slug, { plan: options.plan }),
   save: (active, body, options) => saveRecord(active, body, options),
+  remove: (active, body, options) => removeRecord(active, body, options),
   manufacturer: (active, body, options) => addManufacturer(active, body, options),
   archive: (active, body, options) => archiveProduct(active, body, options),
   restore: (active, body, options) => restoreProduct(active, body, options)

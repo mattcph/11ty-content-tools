@@ -200,3 +200,25 @@ test('entries are put under the page that lists them in the data file and in the
   assert.deepEqual(own.writes, []);
   assert.match(own.summary[0], /sets its own addresses, so the Events entries stay where it puts them/);
 });
+
+test('an entry is removed with its images, its sizes and its report, by a plan, and nothing else goes', async t => {
+  const { root } = await fixture(t);
+  await apply(root, (await plan(root, save('events', entry({ draft: true, slug: 'with-pictures', title: 'With pictures' }, { images: [upload('first')], heroImage: 'first' })))).writes);
+  await apply(root, (await plan(root, save('events', entry({ draft: true, slug: 'other', title: 'Other' })))).writes);
+  const record = await read(root, { op: 'record', collection: 'events', slug: 'with-pictures' });
+  const removed = await plan(root, { op: 'remove', collection: 'events', body: { slug: 'with-pictures', etag: record.etag } });
+  assert.deepEqual([removed.result.slug, removed.result.removed >= 3], ['with-pictures', true]);
+  assert.ok(removed.writes.length >= 4 && removed.writes.every(write => write.after === null && write.before !== null), 'the files go, and each says what it held');
+  const paths = removed.writes.map(write => write.path);
+  assert.ok(paths.includes('src/events/with-pictures.md'));
+  assert.ok(paths.some(path => path.startsWith('content-originals/events/')) && paths.some(path => path.startsWith('src/assets/images/events/')), 'the originals and the sizes');
+  assert.ok(removed.writes.some(write => write.before instanceof Uint8Array), 'an image is given as its bytes, so it can be put back');
+  assert.ok(!paths.includes('src/events/other.md'), 'another entry stays');
+  assert.equal(existsSync(join(root, 'src/events/with-pictures.md')), true, 'planning removes nothing');
+  await apply(root, removed.writes);
+  assert.deepEqual((await read(root, { op: 'records', collection: 'events' })).map(item => item.slug).sort(), ['other', 'template-review']);
+  assert.equal(existsSync(join(root, 'content-originals')), false);
+  // What changed since it was read is not removed, and an entry that is not there is said.
+  await assert.rejects(plan(root, { op: 'remove', collection: 'events', body: { slug: 'other', etag: 'stale' } }), { status: 409, message: /changed after you opened it/ });
+  await assert.rejects(plan(root, { op: 'remove', collection: 'events', body: { slug: 'with-pictures' } }), { status: 409, message: /removed already/ });
+});

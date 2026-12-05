@@ -4,9 +4,10 @@
 //   transport     `request(path, { body, as })`, see transport.mjs
 //   embedded      shown beside a list of entries by SCMS: no search, no choice of entry (the page opens one with `open`), and questions asked in the page
 //   inPage        ask questions in the page and not with the browser's confirm box (true when embedded)
+//   theme         'light', 'dark' or 'auto' for the Markdown editor, and themeColors over it (see setTheme)
 //   onLoaded(meta)  a tool was opened       onDirty(boolean)  unsaved text appeared or went       onError(error)  a tool could not be opened
 //   onSaved({ kind, collection, slug, title, status, date, url, draft })  an entry was saved, archived or restored
-// and gives back { open({ collection, slug }), isDirty(), isBusy(), mayLeave(), canLeave(), leave(), error(e), meta }.
+// and gives back { open({ collection, slug }), isDirty(), isBusy(), mayLeave(), canLeave(), leave(), error(e), setTheme(theme, colors), meta }.
 import { getDraft, putDraft, deleteDraft } from './drafts.mjs';
 import { markup } from './markup.mjs';
 import { createAsk } from './dialogs.mjs';
@@ -247,12 +248,12 @@ export function mountForm(host, options = {}) {
       meta = next; activeCollection = meta.collection;
       $('#workspace').hidden = false;
       // The entry is chosen and loaded by the link, so there is nothing to find or load; New and the sample button stay.
-      $('.record-search').hidden = embedded; $('#records').closest('label').hidden = embedded; $('#load').hidden = embedded;
+      $('.record-search').hidden = embedded; $('.open-row').hidden = embedded;
       $('#existing-label').textContent = `Existing ${meta.singular}`;
       $('#load').textContent = `Load ${meta.singular}`; $('#new').textContent = `New ${meta.singular}`; $('#save').textContent = `Save ${meta.singular}`;
       $('#image-limit').textContent = `Up to ${meta.maxImages} images, 10 MB each. JPEG, PNG, WebP or GIF.`;
       controls.clear(); for (const node of all('.fields')) node.replaceChildren();
-      $('#product-actions').hidden = !meta.productActions; $('#archive-product').hidden = !meta.productActions;
+      $('#product-actions').hidden = !meta.productActions; $('#archive-product').hidden = !meta.productActions || embedded;
       $('#record-search').value = ''; $('#record-filter').replaceChildren(new Option('All records', ''), new Option('Drafts', 'draft'), new Option('Samples', 'samples'), new Option('Ready for public build', 'public'));
       if (meta.productActions) for (const [key,label] of Object.entries(meta.fields.find(field => field.key === 'status').optionLabels)) $('#record-filter').append(new Option(label,key));
       renderFields(); renderList(list); fresh(); $('#editor').hidden = false;
@@ -266,7 +267,7 @@ export function mountForm(host, options = {}) {
   $('#record-filter').addEventListener('change', () => applyRecordFilter());
   async function refreshArchives() {
     $('#archive-panel').hidden = true;
-    if (!meta.productActions) return;
+    if (!meta.productActions || embedded) return;
     const archives = await request('/api/archives');
     $('#archived-records').replaceChildren(...archives.map(item => new Option(`${item.title} · ${item.archivedAt.slice(0,10)}`, item.archiveId)));
     $('#archive-panel').hidden = !archives.length;
@@ -317,5 +318,10 @@ export function mountForm(host, options = {}) {
   }
   // The page leaves the form: what was typed is let go.
   function leave() { if (dirty) fresh(); discardRecovery(); setDirty(false); }
-  return { open, isDirty: () => dirty, isBusy: () => busy, mayLeave, canLeave, leave, error, get meta() { return meta; } };
+  // The colours of the Markdown editor: 'light', 'dark' or 'auto' (what the system says), with the host's own colours over them. The editor takes one theme for the page.
+  function setTheme(theme = 'auto', colors) {
+    window.OverType?.setTheme?.(theme === 'dark' ? 'cave' : theme === 'light' ? 'solar' : theme, colors);
+  }
+  setTheme(options.theme, options.themeColors);
+  return { open, isDirty: () => dirty, isBusy: () => busy, mayLeave, canLeave, leave, error, setTheme, get meta() { return meta; } };
 }

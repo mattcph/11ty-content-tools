@@ -24,7 +24,7 @@ test('the Markdown field is an editor with links and no image button, and it is 
   const titles = await page.locator('.overtype-toolbar button').evaluateAll(buttons => buttons.map(button => `${button.title} ${button.getAttribute('aria-label') || ''}`.toLowerCase()));
   assert.ok(titles.some(title => title.includes('link')), 'a link button');
   assert.ok(titles.some(title => title.includes('bold')), 'a bold button');
-  assert.deepEqual(titles.filter(title => /image|picture|photo|upload|file/.test(title)), []);
+  assert.deepEqual(titles.filter(title => /image|picture|photo|upload|file|view|preview/.test(title)), [], 'no image or file button, and no preview button');
   // Typing is a change of the form, and is what is saved.
   await page.getByRole('button', { name: '2. Text', exact: true }).click();
   if (process.env.CONTENT_TOOLS_SCREENSHOTS) await page.screenshot({ path: '/tmp/content-tools-markdown-editor.png', fullPage: true });
@@ -48,4 +48,15 @@ test('the Markdown field is an editor with links and no image button, and it is 
   assert.equal(await body.inputValue(), '');
   assert.equal(await page.locator('#status').textContent().then(text => /Unsaved/.test(text)), false);
   assert.deepEqual(errors, []);
+  // The editor follows the system's light and dark, as the page does.
+  const colours = async scheme => {
+    const themed = await browser.newPage({ colorScheme: scheme });
+    await themed.goto(`${server.origin}/?collection=events#${server.token}`);
+    await themed.locator('.overtype-container').first().waitFor({ state: 'attached' });
+    const css = await themed.locator('style.overtype-styles').first().textContent();
+    await themed.close();
+    return css;
+  };
+  assert.match(await colours('dark'), /#1D2D3E/i, 'the dark theme in the dark');
+  assert.doesNotMatch(await colours('light'), /#1D2D3E/i, 'and not in the light');
 });

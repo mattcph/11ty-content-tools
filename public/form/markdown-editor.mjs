@@ -6,7 +6,7 @@ export function markdownEditor(field, label) {
   const host = document.createElement('div'); host.className = 'markdown-editor'; label.append(host);
   const b = window.toolbarButtons;
   const [editor] = new OverType(host, {
-    toolbar: true, toolbarButtons: [b.bold, b.italic, b.code, b.separator, b.link, b.separator, b.h2, b.h3, b.separator, b.bulletList, b.orderedList, b.quote, b.separator, b.viewMode],
+    toolbar: true, toolbarButtons: [b.bold, b.italic, b.code, b.separator, b.link, b.separator, b.h2, b.h3, b.separator, b.bulletList, b.orderedList, b.quote],
     autoResize: true, minHeight: '18rem', spellcheck: true,
     textareaProps: { id: `field-${field.key}`, name: field.key, 'aria-labelledby': caption.id }
   });

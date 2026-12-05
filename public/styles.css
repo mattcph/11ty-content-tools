@@ -22,3 +22,21 @@ a { color: light-dark(#075fbf,#83b8ff); }
 [hidden] { display: none !important; }
 @media (max-width: 560px) { main { padding: 20px 14px; } .tools-grid { grid-template-columns: minmax(0,1fr); } }
 @media (pointer: coarse) { .tool-action, .type-picker select { min-height: 44px; font-size: 16px; } }
+
+/* The look of the form on the package's own page, in the way SCMS draws a form: the fields and buttons are the system's, text has space below it only, and the
+   boxes (the editor, the notices, the image rows, the foot) are drawn with a thin line of the text's own colour. The form's own file says where its parts go. */
+:root { --rule: color-mix(in srgb, CanvasText 18%, transparent); }
+.ct-form h2 { margin: 0 0 .75rem; font-size: 1.1rem; font-weight: 600; }
+.ct-form h3 { margin: 0 0 .75rem; font-size: 1rem; font-weight: 600; }
+.ct-form p { margin: 0 0 .75rem; }
+.ct-form small { color: GrayText; }
+.ct-form .ct-error, .ct-form .field-error { color: light-dark(#b42318, #ff6b6b); }
+.ct-form .ct-notice { padding: .75rem; border: 1px solid light-dark(#d97706, #f59e0b); border-radius: 8px; margin-block: .75rem; }
+.ct-form .ct-dropzone { padding: .75rem; border: 1px dashed var(--rule); border-radius: 8px; }
+.ct-form .markdown-editor { border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.ct-form nav { padding-bottom: .75rem; margin-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+.ct-form .image-row { padding: .75rem; border: 1px solid var(--rule); border-radius: 8px; margin-bottom: .5rem; cursor: grab; }
+.ct-form footer { padding-block: .75rem; margin-top: 1rem; background: Canvas; border-top: 1px solid var(--rule); }
+.ct-form [aria-invalid="true"] { outline: 2px solid light-dark(#b42318, #ff6b6b); }
+.ct-form details { padding: .5rem; border: 1px solid var(--rule); border-radius: 8px; }
+.ct-form .primary { font-weight: 600; }
