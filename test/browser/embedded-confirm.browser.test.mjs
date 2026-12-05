@@ -21,11 +21,20 @@ test('the form shown inside SCMS asks before it lets typed text go, in the page 
     const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/form/form.css'; document.head.append(style);
     const host = document.createElement('div'); document.body.append(host);
     const transport = { async request(path) { if (path.startsWith('/api/meta')) return meta; if (path.startsWith('/api/records')) return []; throw new Error(`Unexpected ${path}`); } };
-    window.form = mountForm(host, { transport, embedded: true });
+    window.closes = 0;
+    window.form = mountForm(host, { transport, embedded: true, title: 'Events: first', onClose: () => { window.closes += 1; } });
     await window.form.open({ collection: 'events' });
   }, meta);
   await page.locator('#editor').waitFor({ state: 'visible' });
   const title = page.getByLabel('Title', { exact: true });
+  // The bar of the sections has the name of what is open and Close, on the form's own bar: the name first, Close last.
+  const bar = page.locator('nav[aria-label="Editor sections"]');
+  assert.deepEqual(await bar.locator('> *').evaluateAll(items => items.map(item => item.className || item.dataset.section)), ['ct-bar-title', 'details', 'text', 'images', 'review', 'ct-close']);
+  assert.equal(await bar.locator('.ct-bar-title').textContent(), 'Events: first');
+  await page.evaluate(() => window.form.setTitle('Events: second'));
+  assert.equal(await bar.locator('.ct-bar-title').textContent(), 'Events: second');
+  await bar.locator('.ct-close').click();
+  assert.equal(await page.evaluate(() => window.closes), 1, 'Close tells the page, which decides what to do');
   // The form has no list of its own to start from in the page: what is beside it opens an entry, and asks first.
   for (const id of ['#new', '#create-sample', '#load', '#record-search', '#archive-product']) assert.equal(await page.locator(id).isVisible(), false, `${id} is the list's`);
   assert.equal(await page.evaluate(() => window.form.mayLeave()), true, 'nothing typed, nothing to ask');

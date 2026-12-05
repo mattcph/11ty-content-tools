@@ -5,9 +5,11 @@
 //   embedded      shown beside a list of entries by SCMS: no search, no choice of entry (the page opens one with `open`), and questions asked in the page
 //   inPage        ask questions in the page and not with the browser's confirm box (true when embedded)
 //   theme         'light', 'dark' or 'auto' for the Markdown editor, and themeColors over it (see setTheme)
+//   title, onClose  when embedded and `onClose` is given, the bar of the form's sections also has the name of what is open (`title`, then `setTheme`'s neighbour
+//                 `setTitle(text)`) and a Close button that calls `onClose()`: the page leaves the form's own bar to the form, so the two stay in view together
 //   onLoaded(meta)  a tool was opened       onDirty(boolean)  unsaved text appeared or went       onError(error)  a tool could not be opened
 //   onSaved({ kind, collection, slug, title, status, date, url, draft })  an entry was saved, archived or restored
-// and gives back { open({ collection, slug }), isDirty(), isBusy(), mayLeave(), canLeave(), leave(), error(e), setTheme(theme, colors), meta }.
+// and gives back { open({ collection, slug }), isDirty(), isBusy(), mayLeave(), canLeave(), leave(), error(e), setTheme(theme, colors), setTitle(text), meta }.
 import { getDraft, putDraft, deleteDraft } from './drafts.mjs';
 import { markup } from './markup.mjs';
 import { createAsk } from './dialogs.mjs';
@@ -327,5 +329,15 @@ export function mountForm(host, options = {}) {
     window.OverType?.setTheme?.(theme === 'dark' ? 'cave' : theme === 'light' ? 'solar' : theme, colors);
   }
   setTheme(options.theme, options.themeColors);
-  return { open, isDirty: () => dirty, isBusy: () => busy, mayLeave, canLeave, leave, error, setTheme, get meta() { return meta; } };
+  // The bar of the sections, with the name of what is open and Close, when the page asks for them (embedded, with `onClose`).
+  let barTitle = null;
+  if (embedded && typeof options.onClose === 'function') {
+    const bar = $('nav[aria-label="Editor sections"]');
+    barTitle = document.createElement('h2'); barTitle.className = 'ct-bar-title'; barTitle.textContent = options.title || '';
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'ct-close'; close.textContent = 'Close';
+    close.addEventListener('click', () => options.onClose());
+    bar.prepend(barTitle); bar.append(close);
+  }
+  const setTitle = text => { if (barTitle) barTitle.textContent = String(text ?? ''); };
+  return { open, setTitle, isDirty: () => dirty, isBusy: () => busy, mayLeave, canLeave, leave, error, setTheme, get meta() { return meta; } };
 }
