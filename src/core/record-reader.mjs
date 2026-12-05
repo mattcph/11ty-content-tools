@@ -42,4 +42,3 @@ export async function imageBytes(settings, slug, imageId, variant) {
   if (variant === 'card' && record.data.id && image.card?.startsWith(`${settings.mediaUrl}${storageOf(record.data.id)}/`)) return readFile(await sitePath(settings.root, `${settings.source}/${settings.media}/${image.card.slice(settings.mediaUrl.length)}`));
   return readFile(await sitePath(settings.root, image.original));
 }
-
