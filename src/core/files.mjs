@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
+import { cp, lstat, mkdir, readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import yaml from 'js-yaml';
@@ -45,3 +45,11 @@ export function markdown(data, body) {
   return `---\n${yaml.dump(data, { schema: yaml.JSON_SCHEMA, noRefs: true, lineWidth: 100, sortKeys: false })}---\n\n${body.trimEnd()}\n`;
 }
 export async function parent(file) { await mkdir(dirname(file), { recursive: true }); }
+
+// Every copied child is checked before it is read; an archive must not carry a symbolic link outside the site.
+export async function copySiteTree(root, from, to) {
+  return cp(from, to, { recursive: true, filter: async source => {
+    await sitePath(root, source.slice(root.length + 1));
+    return true;
+  } });
+}

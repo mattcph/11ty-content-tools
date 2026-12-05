@@ -1,9 +1,10 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { exists, hash, InputError, isObject, parseMarkdown, sitePath, slugOf } from './files.mjs';
+import { copySiteTree, exists, hash, InputError, isObject, parseMarkdown, sitePath, slugOf } from './files.mjs';
 import { commitOrPlan, withWriteStage } from './transaction.mjs';
-import { readRecord } from './records.mjs';
+import { readRecord } from './record-reader.mjs';
+import { legacyAssets, recordAssets, recordFiles, recordPath, recordUrl } from './record-paths.mjs';
 import { productLookups } from './product-registries.mjs';
 
 async function transaction(settings, work, options = {}) {
@@ -29,26 +30,24 @@ export async function archiveProduct(settings, payload, options = {}) {
     if (payload.etag !== record.etag) throw new InputError('This product changed after you opened it. Reload before archiving.', 409);
     const destination = `${settings.archive}/${randomUUID()}`, bundle = join(stage, 'archive');
     await mkdir(bundle);
-    const paths = [[`${settings.source}/${settings.folder}/${slug}.md`, `${slug}.md`]];
-    if (record.data.id) {
-      const storage = hash(record.data.id).slice(0, 24);
-      paths.push([`${settings.originals}/${storage}`, 'originals'], [`${settings.source}/${settings.media}/${storage}`, 'media'], [`${settings.sources}/${storage}.json`, 'sources.json']);
-    }
-    if (settings.legacyOriginals) paths.push([`${settings.legacyOriginals}/${slug}`, 'legacy-originals'], [`${settings.source}/${settings.media}/${slug}`, 'legacy-media']);
-    const steps = [], savedPaths = [];
-    for (const [path, name] of paths) {
-      const from = await sitePath(settings.root, path);
-      if (!await exists(from)) continue;
-      // Resolve every child first so recursive copying cannot follow a link outside the site.
-      await cp(from, join(bundle, name), { recursive: true, filter: async source => { await sitePath(settings.root, source.slice(settings.root.length + 1)); return true; } });
-      steps.push({ from: null, to: from });
-      savedPaths.push({ path, name });
-    }
-    if (hash(await readFile(await sitePath(settings.root, `${settings.source}/${settings.folder}/${slug}.md`))) !== record.etag) throw new InputError('The product changed during archiving. Reload before archiving.', 409);
+    const { steps, savedPaths } = await stageArchive(settings, record, bundle);
+    if (hash(await readFile(await sitePath(settings.root, recordPath(settings, slug)))) !== record.etag) throw new InputError('The product changed during archiving. Reload before archiving.', 409);
     await writeFile(join(bundle, 'manifest.json'), JSON.stringify({ schema: 1, slug, title: record.data.title, archivedAt: new Date().toISOString(), paths: savedPaths }));
     await commitOrPlan(settings, [{ from: bundle, to: await sitePath(settings.root, destination) }, ...steps], stage, options);
     return { archivedTo: destination };
   }, options);
+}
+
+async function stageArchive(settings, record, bundle) {
+  const steps = [], savedPaths = [];
+  for (const { path, name } of recordFiles(settings, record)) {
+    const from = await sitePath(settings.root, path);
+    if (!await exists(from)) continue;
+    await copySiteTree(settings.root, from, join(bundle, name));
+    steps.push({ from: null, to: from });
+    savedPaths.push({ path, name });
+  }
+  return { steps, savedPaths };
 }
 
 const archiveKey = value => {
@@ -72,28 +71,37 @@ export async function listArchives(settings) {
 export async function restoreProduct(settings, payload, options = {}) {
   return transaction(settings, async stage => {
     const key = archiveKey(payload?.archiveId), prefix = `${settings.archive}/${key}`;
-    const manifest = JSON.parse(await readFile(await sitePath(settings.root, `${prefix}/manifest.json`), 'utf8'));
-    const slug = slugOf(manifest.slug);
-    if (manifest.schema !== 1 || !Array.isArray(manifest.paths)) throw new InputError('This archive needs manual restoration.');
-    const markdownPath = `${settings.source}/${settings.folder}/${slug}.md`;
-    const record = manifest.paths.find(entry => entry.path === markdownPath);
-    if (!record || record.name !== `${slug}.md`) throw new InputError('This archive has an invalid record path.');
-    const parsed = parseMarkdown(await readFile(await sitePath(settings.root, `${prefix}/${record.name}`), 'utf8'));
-    const storage = hash(parsed.data.id || '').slice(0, 24);
-    const allowed = new Map([[markdownPath, `${slug}.md`], [`${settings.originals}/${storage}`, 'originals'], [`${settings.source}/${settings.media}/${storage}`, 'media'], [`${settings.sources}/${storage}.json`, 'sources.json']]);
-    if (settings.legacyOriginals) { allowed.set(`${settings.legacyOriginals}/${slug}`, 'legacy-originals'); allowed.set(`${settings.source}/${settings.media}/${slug}`, 'legacy-media'); }
-    const steps = [], seen = new Set();
-    for (const entry of manifest.paths) {
-      if (allowed.get(entry.path) !== entry.name || seen.has(entry.path)) throw new InputError('This archive has an unexpected path.');
-      seen.add(entry.path);
-      const to = await sitePath(settings.root, entry.path);
-      if (await exists(to)) throw new InputError('Restoring would overwrite existing files. Resolve the conflict first.', 409);
-      const from = join(stage, entry.name);
-      await cp(await sitePath(settings.root, `${prefix}/${entry.name}`), from, { recursive: true, filter: async source => { await sitePath(settings.root, source.slice(settings.root.length + 1)); return true; } });
-      steps.push({ from, to });
-    }
+    const { slug, data, paths, allowed } = await readArchive(settings, prefix);
+    const steps = await stageRestoration(settings, prefix, paths, allowed, stage);
     steps.push({ from: null, to: await sitePath(settings.root, prefix) });
     await commitOrPlan(settings, steps, stage, options);
-    return { slug, url: parsed.data.permalink || `${settings.urlPrefix}${slug}/` };
+    return { slug, url: recordUrl(settings, slug, data.permalink) };
   }, options);
+}
+
+async function readArchive(settings, prefix) {
+  const manifest = JSON.parse(await readFile(await sitePath(settings.root, `${prefix}/manifest.json`), 'utf8'));
+  const slug = slugOf(manifest.slug);
+  if (manifest.schema !== 1 || !Array.isArray(manifest.paths)) throw new InputError('This archive needs manual restoration.');
+  const markdownPath = recordPath(settings, slug);
+  const record = manifest.paths.find(entry => entry.path === markdownPath);
+  if (!record || record.name !== `${slug}.md`) throw new InputError('This archive has an invalid record path.');
+  const { data } = parseMarkdown(await readFile(await sitePath(settings.root, `${prefix}/${record.name}`), 'utf8'));
+  // Keep the legacy allowlist's empty-ID behavior as well as current managed assets.
+  const files = [{ path: markdownPath, name: `${slug}.md` }, ...recordAssets(settings, data.id || ''), ...legacyAssets(settings, slug)];
+  return { slug, data, paths: manifest.paths, allowed: new Map(files.map(file => [file.path, file.name])) };
+}
+
+async function stageRestoration(settings, prefix, paths, allowed, stage) {
+  const steps = [], seen = new Set();
+  for (const entry of paths) {
+    if (allowed.get(entry.path) !== entry.name || seen.has(entry.path)) throw new InputError('This archive has an unexpected path.');
+    seen.add(entry.path);
+    const to = await sitePath(settings.root, entry.path);
+    if (await exists(to)) throw new InputError('Restoring would overwrite existing files. Resolve the conflict first.', 409);
+    const from = join(stage, entry.name);
+    await copySiteTree(settings.root, await sitePath(settings.root, `${prefix}/${entry.name}`), from);
+    steps.push({ from, to });
+  }
+  return steps;
 }

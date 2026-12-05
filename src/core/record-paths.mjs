@@ -2,6 +2,7 @@ import { hash, slugOf } from './files.mjs';
 
 export const recordPath = (settings, slug) => `${settings.source}/${settings.folder}/${slugOf(slug)}.md`;
 export const storageOf = id => hash(id).slice(0, 24);
+export const recordUrl = (settings, slug, permalink) => permalink || `${settings.urlPrefix}${slug}/`;
 
 export function recordAssets(settings, id) {
   const storage = storageOf(id);

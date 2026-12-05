@@ -8,7 +8,7 @@ import { markdownImages } from './content.mjs';
 import { refreshSettings } from './registries.mjs';
 import { assertNoPendingWrite, commitOrPlan, withWriteStage } from './transaction.mjs';
 import { readRecord, recordFromText } from './record-reader.mjs';
-import { recordPath, storageOf } from './record-paths.mjs';
+import { recordPath, recordUrl, storageOf } from './record-paths.mjs';
 import { applyRecordMedia, stageRecordMedia } from './record-media.mjs';
 import { validateProductSave } from './product-save.mjs';
 
@@ -63,7 +63,6 @@ function recordText(data, body) {
   return text;
 }
 
-const recordUrl = (settings, data) => data.permalink || `${settings.urlPrefix}${data.slug}/`;
 const unchanged = (previous, data, body) => previous && previous.body.trimEnd() === body.trimEnd()
   && isDeepStrictEqual({ ...previous.data, updated: undefined }, { ...data, updated: undefined });
 
@@ -101,13 +100,13 @@ async function saveInStage(initialSettings, payload, stage, options) {
   const media = await stageRecordMedia(settings, previous, payload, storage, stage, options.dryRun);
   applyRecordMedia(settings, data, previous, media);
   recordText({ ...data, updated: (options.now || new Date()).toISOString() }, payload.body);
-  if (options.dryRun) return { valid: true, collection: settings.collection, slug: data.slug, url: recordUrl(settings, data), data, body: payload.body };
-  if (unchanged(previous, data, payload.body)) return { ...previous, url: recordUrl(settings, data) };
+  if (options.dryRun) return { valid: true, collection: settings.collection, slug: data.slug, url: recordUrl(settings, data.slug, data.permalink), data, body: payload.body };
+  if (unchanged(previous, data, payload.body)) return { ...previous, url: recordUrl(settings, data.slug, data.permalink) };
   const { sourceText, steps } = await stageRecordSave(prepared, media, payload.body, stage, options);
   await commitOrPlan(settings, steps, stage, options);
   // A plan has not written the file; construct its response from the same text a commit writes.
   const saved = options.plan ? await recordFromText(settings, data.slug, sourceText) : await readRecord(settings, data.slug);
-  return { ...saved, url: recordUrl(settings, data) };
+  return { ...saved, url: recordUrl(settings, data.slug, data.permalink) };
 }
 
 export async function saveRecord(settings, payload, options = {}) {
