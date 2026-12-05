@@ -27,6 +27,8 @@ async function snapshot(root, folder = '') {
 
 const cases = {
   events: () => payload({ data: { ...payload().data, draft: true, customMetadata }, images: [upload(png, 'main.png')], heroImage: 'main' }),
+  news: () => ({ data: { title: 'News', slug: 'news', draft: true, date: '2026-01-01T10:00', timezone: 'Europe/Copenhagen', introduction: 'Short introduction.', customMetadata }, body: 'News body.', images: [upload(png, 'main.png')], heroImage: 'main' }),
+  blog: () => ({ data: { title: 'Blog', slug: 'blog', draft: true, date: '2026-01-01T10:00', timezone: 'Europe/Copenhagen', introduction: 'Short introduction.', author: 'An author', categories: ['Audio', 'Protocols'], relatedPosts: true, customMetadata }, body: 'Blog body.', images: [upload(png, 'main.png')], heroImage: 'main' }),
   products: () => ({ data: { title: 'Product', slug: 'product', draft: true, manufacturer: 'template-review', productType: 'template', status: 'current', shortDescription: 'Short copy.', customMetadata }, body: 'Product body.', images: [upload(png, 'main.png')], heroImage: 'main' }),
   members: () => ({ data: { title: 'Member', slug: 'member', draft: true, level: 'full-a', shortDescription: 'Short copy.', customMetadata }, body: 'Member body.', images: [upload(svg, 'logo.svg')], heroImage: 'main' })
 };
