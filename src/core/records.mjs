@@ -8,7 +8,7 @@ import { stageImages } from './media.mjs';
 import { markdownImages } from './content.mjs';
 import { legacyProductImages, isLegacyOriginal, productImageFields } from './product-images.mjs';
 import { refreshSettings } from './registries.mjs';
-import { commitOrPlan, withWriteStage } from './transaction.mjs';
+import { assertNoPendingWrite, commitOrPlan, withWriteStage } from './transaction.mjs';
 
 const recordPath = (settings, slug) => `${settings.source}/${settings.folder}/${slugOf(slug)}.md`;
 const storageOf = id => hash(id).slice(0, 24);
@@ -53,7 +53,7 @@ export async function imageBytes(settings, slug, imageId, variant) {
 
 export async function saveRecord(settings, payload, options = {}) {
   if (!isObject(payload) || !isObject(payload.data)) throw new InputError(`Provide ${settings.singular} data.`);
-  return withWriteStage(settings, async stage => {
+  const save = async stage => {
     let previous = null;
     if (payload.originalSlug) {
       try { previous = await readRecord(settings, payload.originalSlug); } catch (e) { if (e.code === 'ENOENT') throw new InputError(`This ${settings.singular} was removed. Reload the list.`, 409); throw e; }
@@ -116,7 +116,12 @@ export async function saveRecord(settings, payload, options = {}) {
     // A plan has not written the file, so the record is read from the text that would be written.
     const saved = options.plan ? await recordFromText(settings, data.slug, sourceText) : await readRecord(settings, data.slug);
     return { ...saved, url: data.permalink || `${settings.urlPrefix}${data.slug}/` };
-  }, options);
+  };
+  if (options.dryRun) {
+    await assertNoPendingWrite(settings);
+    return save(null);
+  }
+  return withWriteStage(settings, save, options);
 }
 
 // Takes an entry away with what it keeps: its file, its images (the originals and the sizes made from them), the report about it, and, where the site names a

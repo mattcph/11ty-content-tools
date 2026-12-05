@@ -10,8 +10,8 @@ const formats = new Set(['jpeg', 'png', 'webp', 'gif']);
 export const limits = { imageBytes: 10 * 1024 * 1024, pixels: 40_000_000, requestBytes: 64 * 1024 * 1024 };
 export async function stageImages(settings, record, payload, storage, staged, { validateOnly = false } = {}) {
   if (!Array.isArray(payload.images) || payload.images.length > settings.maxImages) throw new InputError(`Choose at most ${settings.maxImages} images.`);
-  const originals = join(staged, 'originals'), rendered = join(staged, 'rendered');
-  await Promise.all([mkdir(originals, { recursive: true }), mkdir(rendered, { recursive: true })]);
+  const originals = validateOnly ? null : join(staged, 'originals'), rendered = validateOnly ? null : join(staged, 'rendered');
+  if (!validateOnly) await Promise.all([mkdir(originals, { recursive: true }), mkdir(rendered, { recursive: true })]);
   const previous = new Map((record?.images || []).map(image => [image.id, image]));
   const images = [], ids = new Set();
   for (const item of payload.images) {

@@ -142,6 +142,15 @@ export async function lockFor(settings, options = {}) {
   return options.plan ? async () => {} : acquireWriteLock(settings);
 }
 
+/** Validation must neither take a lock nor recover an interrupted writer. */
+export async function assertNoPendingWrite(settings) {
+  for (const name of ['write.lock', 'recovery.lock']) {
+    if (await exists(await sitePath(settings.root, `.content-tools/${name}`))) {
+      throw new InputError('Finish or recover the pending save before validation. No files were changed.', 409);
+    }
+  }
+}
+
 /** Own the lock and scratch folder together, including failures before staging or during cleanup. */
 export async function withWriteStage(settings, work, options = {}) {
   const release = await lockFor(settings, options);
