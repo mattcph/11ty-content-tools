@@ -9,12 +9,12 @@ import { importContent, loadConfig, readRecord, saveRecord, archiveProduct, list
 import { hash } from '../src/core/files.mjs';
 
 const png = await sharp({create:{width:40,height:30,channels:3,background:'#276abc'}}).png().toBuffer();
-const manifest = type => ({ schema:1, collection:type, operation:'create', data:{title:'Imported '+type,slug:'imported-'+type, date:'2026-01-01T10:00',timezone:'Europe/Copenhagen',introduction:'A supplied introduction.', ...(type==='events'?{starts:'2027-01-01T10:00',location:'Online'}:{}), ...(type==='products'?{manufacturer:'template-review',productType:'template',status:'current',shortDescription:'A supplied short description.'}:{})},bodyFile:'source.md',sources:['source.md'],images:[{key:'primary',path:'image.png',alt:'Supplied image description'}],heroImage:'primary' });
+const manifest = type => ({ schema:1, collection:type, operation:'create', data:{title:'Imported '+type,slug:'imported-'+type, date:'2026-01-01T10:00',timezone:'Europe/Copenhagen',introduction:'A supplied introduction.', ...(type==='events'?{starts:'2027-01-01T10:00',location:'Online'}:{}), ...(type==='products'?{manufacturer:'template-review',productType:'template',status:'current',shortDescription:'A supplied short description.'}:{}), ...(type==='members'?{level:'full-a',shortDescription:'A supplied short description.'}:{})},bodyFile:'source.md',sources:['source.md'],images:[{key:'primary',path:'image.png',alt:'Supplied image description'}],heroImage:'primary' });
 
-test('agent import validates and creates all four content types through the shared writer without a server',async t=>{
- const {root}=await fixture(t,{editorial:true,products:true});
+test('agent import validates and creates all five content types through the shared writer without a server',async t=>{
+ const {root}=await fixture(t,{editorial:true,products:true,members:true});
  await writeFile(join(root,'source.md'),'Supplied **Markdown** body.');await writeFile(join(root,'image.png'),png);
- for(const type of ['events','news','blog','products']){
+ for(const type of ['events','news','blog','products','members']){
   const input=join(root,`import-${type}.json`),data=manifest(type);await writeFile(input,JSON.stringify(data));
   const checked=await importContent({site:root,input,dryRun:true});assert.equal(checked.valid,true);
   await assert.rejects(readFile(join(root,`src/${type}/${data.data.slug}.md`)),{code:'ENOENT'});
