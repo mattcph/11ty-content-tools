@@ -171,6 +171,12 @@ test('a tool whose data file is not the installer\'s lists its entries with no a
   assert.deepEqual(tools.map(tool => tool.tool), ['events', 'news']);
   assert.equal(tools[0].entriesAt, '');
   assert.ok(tools[0].entries.length > 0 && tools[0].entries.every(item => item.url === ''));
+  // The settings can say where they are: then the list has the addresses, and the tool still says its data file is not the installer's.
+  const settings = JSON.parse(await readFile(join(root, 'content-tools.config.json'), 'utf8'));
+  await writeFile(join(root, 'content-tools.config.json'), JSON.stringify({ ...settings, collections: { ...settings.collections, events: { ...settings.collections?.events, urlPrefix: '/whats-on/' } } }));
+  const set = (await entries(root)).tools[0];
+  assert.equal(set.entriesAt, '');
+  assert.ok(set.entries.every(item => item.url === `/whats-on/${item.slug}/`));
 });
 
 test('entries are put under the page that lists them in the data file and in the settings, only when they were under the page, and refused for an address they can not have', async t => {

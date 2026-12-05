@@ -39,7 +39,8 @@ export async function entriesAt(settings) {
 
 // The tool's entries for a list: newest first (products by title), at most `limit`, and how many there are in all.
 export async function listEntries(settings, { limit = 1000 } = {}) {
-  const prefix = await entriesAt(settings);
+  // A data file of the person's own sets its own addresses, so none is known from it; the settings can say where the entries are (`urlPrefix`, when the site gives it).
+  const prefix = (await entriesAt(settings)) || (settings.urlPrefixSet ? settings.urlPrefix : '');
   const field = dateFields[settings.collection];
   const records = await listRecords(settings);
   const entries = records.map(record => ({
