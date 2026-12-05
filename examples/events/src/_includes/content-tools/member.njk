@@ -1,0 +1,9 @@
+---
+layout: content-tools/base.njk
+---
+{% set picture = null %}{% for candidate in images %}{% if candidate.id == heroImage %}{% set picture = candidate %}{% endif %}{% endfor %}
+{% set levelInfo = contentToolsMemberLevels[level] %}
+<article class="ct-entry ct-member"><header>{% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}{% if picture %}<div class="member-logo member-logo-page"><img src="{{ picture.src | escape }}" alt="{{ picture.alt | escape }}"{% if picture.width %} width="{{ picture.width }}" height="{{ picture.height }}"{% endif %}></div>{% endif %}<h1>{{ title | escape }}</h1>{% if levelInfo %}<p class="ct-meta">{{ levelInfo.label | escape }}</p>{% endif %}{% if shortDescription %}<p class="ct-intro">{{ shortDescription | escape }}</p>{% endif %}</header>
+<div class="ct-prose">{{ content | safe }}</div>
+{% if website %}<p><a class="ct-button" href="{{ website | escape }}" rel="noopener">Website</a></p>{% endif %}
+{% include 'content-tools/gallery.njk' %}</article>

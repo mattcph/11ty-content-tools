@@ -9,7 +9,7 @@ import { createSample, draftFromSample } from '../src/samples.mjs';
 import { presetFor } from '../src/presets.mjs';
 
 export async function main(args = process.argv.slice(2)) {
-  if (args.includes('--help')) { console.log('content-tools [serve|events|basic-news|blog|products] --site <folder> [--port <number>] [--json]\n\nStart the service and choose a tool on its landing page, or open a named form directly.\nAuthoring: read|list|schema --collection <type>; validate|import --input <manifest.json> [--dry-run]; archives|remove|restore; sample [--from <slug>] [--dry-run]; draft-from-sample --slug <sample> [--dry-run]; init-frontend; install [--collections news,events,blog] [--site-url <address>] [--no-landing] [--dry-run]. All accept --site and --json.'); return; }
+  if (args.includes('--help')) { console.log('content-tools [serve|events|basic-news|blog|products|members] --site <folder> [--port <number>] [--json]\n\nStart the service and choose a tool on its landing page, or open a named form directly.\nAuthoring: read|list|schema --collection <type>; validate|import --input <manifest.json> [--dry-run]; archives|remove|restore; sample [--from <slug>] [--dry-run]; draft-from-sample --slug <sample> [--dry-run]; init-frontend; install [--collections news,events,blog] [--site-url <address>] [--no-landing] [--dry-run]. All accept --site and --json.'); return; }
   let preset, action;
   const actions = ['read', 'list', 'schema', 'validate', 'import', 'archives', 'remove', 'restore', 'init-frontend', 'install', 'sample', 'draft-from-sample'];
   if (args[0] && !args[0].startsWith('--')) { const command = args.shift(); if (actions.includes(command)) action = command; else if (command !== 'serve') preset = presetFor(command); }

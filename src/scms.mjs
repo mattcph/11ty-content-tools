@@ -4,7 +4,7 @@
 // that do not use SCMS.
 import { loadConfigs } from './core/config.mjs';
 import { readOps, writeOps } from './core/api.mjs';
-import { refreshProductSettings } from './core/product-registries.mjs';
+import { refreshSettings } from './core/registries.mjs';
 import { InputError } from './core/files.mjs';
 import { entriesAt, isSetUp, listEntries, moveEntries } from './core/entries.mjs';
 import { presetFor, toolCatalog } from './presets.mjs';
@@ -28,7 +28,7 @@ async function scope(root, collection) {
   const key = presetFor(collection || all[0]?.collection).key;
   const found = all.find(item => item.collection === key);
   if (!found) throw new InputError('Choose a tool this site has.');
-  return { all, active: await refreshProductSettings(found) };
+  return { all, active: await refreshSettings(found) };
 }
 
 // `request` is { op, collection, ...the parameters of the read }. Answers data, or `{ bytes }` for an image.
@@ -54,7 +54,7 @@ export async function entries(root, { limit = 1000 } = {}) {
   const tools = [];
   for (const settings of await loadConfigs(root)) {
     if (!await isSetUp(settings)) continue;
-    const found = await listEntries(await refreshProductSettings(settings), { limit });
+    const found = await listEntries(await refreshSettings(settings), { limit });
     tools.push({ tool: settings.collection, label: settings.label, entriesAt: await entriesAt(settings), total: found.total, capped: found.total > found.entries.length, entries: found.entries });
   }
   return { tools };

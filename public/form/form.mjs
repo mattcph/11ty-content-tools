@@ -31,7 +31,8 @@ export function mountForm(host, options = {}) {
     const image = images.find(image => (image.id || image.clientId) === preview.dataset.imageId);
     if (!image || image.preview || !record) return;
     try {
-      const url = URL.createObjectURL(await transport.request(scopedPath(`/api/image?slug=${encodeURIComponent(record.slug)}&id=${encodeURIComponent(image.id)}&variant=card`), { as: 'blob' }));
+      const stored = await transport.request(scopedPath(`/api/image?slug=${encodeURIComponent(record.slug)}&id=${encodeURIComponent(image.id)}&variant=card`), { as: 'blob' });
+      const url = URL.createObjectURL(/\.svg$/i.test(image.src || '') ? new Blob([stored], { type: 'image/svg+xml' }) : stored);
       if (!images.includes(image)) { URL.revokeObjectURL(url); return; }
       image.preview = url; blobs.add(url); preview.src = url;
     } catch (e) { error(e); }
@@ -104,11 +105,12 @@ export function mountForm(host, options = {}) {
     if (!meta) return;
     const d = dataFromForm(); $('#review-title').textContent = d.title || `Untitled ${meta.singular}`;
     $('#review-details').replaceChildren();
-    const details = { Address: `${meta.urlPrefix}${d.slug || '…'}/`, Publication: `${d.draft ? 'Draft' : 'Ready for public build'} · ${d.date || (meta.productActions ? 'No publication date' : 'Choose a date')} · ${d.timezone}` };
+    const details = { Address: `${meta.urlPrefix}${d.slug || '…'}/`, Publication: [d.draft ? 'Draft' : 'Ready for public build', ...(d.date === undefined ? [] : [d.date || (meta.productActions ? 'No publication date' : 'Choose a date')]), ...(d.timezone === undefined ? [] : [d.timezone])].join(' · ') };
     if (meta.collection === 'events') Object.assign(details, { Starts: d.starts || 'Choose a start', Ends: d.ends || 'Not set', Location: d.location || 'Not set' });
     if (meta.collection === 'products') Object.assign(details, { Manufacturer: controls.get('manufacturer').selectedOptions[0]?.textContent || 'Choose a manufacturer', Type: controls.get('productType').selectedOptions[0]?.textContent || 'Choose a product type', Status: controls.get('status').selectedOptions[0]?.textContent || 'Choose a status' });
+    if (meta.collection === 'members') Object.assign(details, { Level: controls.get('level').selectedOptions[0]?.textContent || 'Choose a level', ...(d.website ? { Website: d.website } : {}) });
     if (meta.collection === 'blog' && d.categories) details.Categories = d.categories;
-    details.Images = `${images.length} · ${images.length ? 'default image selected' : 'no gallery'}`;
+    details.Images = meta.logo ? `${images.length} · ${images.length ? 'logo selected' : 'no logo'}` : `${images.length} · ${images.length ? 'default image selected' : 'no gallery'}`;
     for (const [key, value] of Object.entries(details)) {
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; $('#review-details').append(dt, dd);
     }
@@ -174,7 +176,7 @@ export function mountForm(host, options = {}) {
       for (const [key, text] of [['alt','Alt text'],['caption','Caption'],['credit','Credit']]) {
         const label = document.createElement('label'); label.textContent = text; const input = document.createElement('input'); input.value = image[key] || ''; if (key === 'alt') { input.required = true; input.dataset.alt = ''; } input.addEventListener('input', () => { image[key] = input.value; if (key === 'alt') preview.alt = input.value; changed(); }); label.append(input); fields.append(label);
       }
-      const label = document.createElement('label'); label.className = 'checkbox'; const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'default-image'; radio.checked = hero === (image.id || image.clientId); radio.addEventListener('change', () => { hero = image.id || image.clientId; changed(); renderImages(); }); label.append(radio, 'Default image'); fields.append(label);
+      const label = document.createElement('label'); label.className = 'checkbox'; const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'default-image'; radio.checked = hero === (image.id || image.clientId); radio.addEventListener('change', () => { hero = image.id || image.clientId; changed(); renderImages(); }); label.append(radio, meta.logo ? 'Logo' : 'Default image'); fields.append(label);
       const actions = document.createElement('div'); actions.className = 'image-actions';
       for (const [text, offset] of [['Up', -1], ['Down', 1]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.disabled = index + offset < 0 || index + offset >= images.length; b.addEventListener('click', () => { [images[index], images[index + offset]] = [images[index + offset], images[index]]; changed(); renderImages(); }); actions.append(b); }
       const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove'; remove.addEventListener('click', () => { images.splice(index, 1); if (hero === (image.id || image.clientId)) hero = images[0]?.id || images[0]?.clientId || ''; changed(); renderImages(); }); actions.append(remove); fields.append(actions); row.append(fields); $('#image-list').append(row);
@@ -251,7 +253,9 @@ export function mountForm(host, options = {}) {
       $('.record-search').hidden = embedded; $('.open-row').hidden = embedded;
       $('#existing-label').textContent = `Existing ${meta.singular}`;
       $('#load').textContent = `Load ${meta.singular}`; $('#new').textContent = `New ${meta.singular}`; $('#save').textContent = `Save ${meta.singular}`;
-      $('#image-limit').textContent = `Up to ${meta.maxImages} images, 10 MB each. JPEG, PNG, WebP or GIF.`;
+      $('#image-limit').textContent = meta.logo ? `Up to ${meta.maxImages} images, 10 MB each. JPEG, PNG, WebP or GIF; the logo may also be an SVG (at most 256 KB).` : `Up to ${meta.maxImages} images, 10 MB each. JPEG, PNG, WebP or GIF.`;
+      $('#upload').accept = meta.imageTypes || 'image/jpeg,image/png,image/webp,image/gif';
+      $('#image-help').textContent = meta.logo ? 'Choose which image is the logo. The others are the gallery. Add alt text for every image.' : 'Choose the default image independently of gallery order. Add alt text for every image.';
       controls.clear(); for (const node of all('.fields')) node.replaceChildren();
       $('#product-actions').hidden = !meta.productActions; $('#archive-product').hidden = !meta.productActions || embedded;
       $('#record-search').value = ''; $('#record-filter').replaceChildren(new Option('All records', ''), new Option('Drafts', 'draft'), new Option('Samples', 'samples'), new Option('Ready for public build', 'public'));

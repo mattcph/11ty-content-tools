@@ -3,6 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { exists, InputError, isObject, readText, sitePath } from './files.mjs';
 import { presetFor, presets } from '../presets.mjs';
 import { productConfig } from './product-registries.mjs';
+import { memberConfig } from './member-registries.mjs';
 import { dateFormats, validZone } from './dates.mjs';
 
 export async function loadConfig(folder, collection = 'events') {
@@ -14,7 +15,7 @@ export async function loadConfig(folder, collection = 'events') {
     sources: type.sources || `content-sources/${preset.key}`, allowDateOnly: type.allowDateOnly === true, legacyReviewSlugs: type.legacyReviewSlugs || [], sample: config.samples?.[preset.key] || {}, landingUrl: type.landingUrl || type.urlPrefix || `/${preset.key}/`, source: config.source || 'src', timezone: config.timezone || 'UTC', siteUrl: config.siteUrl || '', siteName: config.siteName || 'Content tools', previewUrl: config.previewUrl || '', normalize: preset.normalize,
     language: config.language || 'en', dateFormat: config.dateFormat ?? 'long', feedDescription: type.feedDescription || `Published ${preset.key}`,
     folder: type.folder || preset.key, originals: type.originals || `content-originals/${preset.key}`, media: type.media || `assets/images/${preset.key}`, mediaUrl: type.mediaUrl || `/assets/images/${preset.key}/`,
-    urlPrefix: type.urlPrefix || `/${preset.key}/`, urlPrefixSet: typeof type.urlPrefix === 'string' && type.urlPrefix !== '', layout: type.layout || `layouts/${preset.contentType === 'event' ? 'event' : preset.key}.njk`, maxImages: type.maxImages ?? 16, fields: preset.fieldsFor(type.fields) };
+    urlPrefix: type.urlPrefix || `/${preset.key}/`, urlPrefixSet: typeof type.urlPrefix === 'string' && type.urlPrefix !== '', layout: type.layout || `layouts/${preset.contentType === 'event' ? 'event' : preset.key}.njk`, maxImages: type.maxImages ?? 16, allowSvg: preset.allowSvg === true, logo: preset.logo === true, fields: preset.fieldsFor(type.fields) };
   if (!Array.isArray(settings.legacyReviewSlugs) || settings.legacyReviewSlugs.some(slug => typeof slug !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) throw new InputError('legacyReviewSlugs must contain explicit record slugs.');
   if (!isObject(settings.sample)) throw new InputError('Sample configuration must be an object.');
   validZone(settings.timezone);
@@ -25,6 +26,6 @@ export async function loadConfig(folder, collection = 'events') {
   const sourcePath = await sitePath(root, settings.source), sourcesPath = await sitePath(root, settings.sources), sourceRelative = relative(sourcePath, sourcesPath);
   if (!sourceRelative || (sourceRelative !== '..' && !sourceRelative.startsWith('..' + sep))) throw new InputError('Source reports must be stored outside the public source folder.');
   for (const key of ['siteUrl', 'previewUrl']) if (settings[key]) { const u = new URL(settings[key]); if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw new InputError(`Invalid ${key}.`); }
-  return preset.key === 'products' ? productConfig(settings, type) : settings;
+  return preset.key === 'products' ? productConfig(settings, type) : preset.key === 'members' ? memberConfig(settings, type) : settings;
 }
 export const loadConfigs = (folder, collections = presets.map(preset => preset.key)) => Promise.all(collections.map(collection => loadConfig(folder, collection)));

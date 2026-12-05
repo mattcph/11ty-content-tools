@@ -13,9 +13,10 @@ const kinds = {
   news: { data: 'newsData', layout: 'news' },
   events: { data: 'eventData', layout: 'event' },
   blog: { data: 'blogData', layout: 'blog' },
-  products: { data: 'productData', layout: 'products' }
+  products: { data: 'productData', layout: 'products' },
+  members: { data: 'memberData', layout: 'member' }
 };
-// What a plain install sets up. Products is asked for by name, because a site may already have its own catalogue.
+// What a plain install sets up. Products and Members are asked for by name: a site may already have its own catalogue or its own members page.
 const defaultCollections = ['news', 'events', 'blog'];
 const configFiles = ['eleventy.config.js', 'eleventy.config.mjs'];
 const sitemapFiles = ['sitemap.11ty.js', 'sitemap.xml.njk', 'sitemap.njk'];
@@ -36,7 +37,17 @@ export default function editorial(config, site = {}) {
 const dataFile = (key, settings) => `import { ${kinds[key].data} } from '11ty-content-tools/eleventy';
 export default ${kinds[key].data}({ layout: 'content-tools/${kinds[key].layout}.njk', urlPrefix: '${settings.urlPrefix}' });
 `;
-const landingPage = (key, settings) => key === 'products' ? `---
+// The levels a new Members tool starts with, for a site that has no levels file of its own. The site edits the file; the form's Level choice reads it.
+const starterLevels = `${JSON.stringify({ member: { label: 'Member', showLogo: true, logoSize: 'large', order: 1 } }, null, 2)}\n`;
+const landingPage = (key, settings) => key === 'members' ? `---
+layout: content-tools/members-listing.njk
+title: ${settings.label}
+contentType: listing
+eleventyExcludeFromCollections: true
+collectionKey: members
+permalink: ${settings.urlPrefix}
+---
+` : key === 'products' ? `---
 layout: content-tools/product-listing.njk
 title: ${settings.label}
 contentType: listing
@@ -133,7 +144,7 @@ export function addPluginToConfig(text) {
 }
 
 export async function installSite(site, { collections = defaultCollections, landing = true, dryRun = false, siteUrl = '' } = {}) {
-  for (const key of collections) if (!kinds[key]) throw new InputError(`Choose news, events, blog or products. ${key} is not set up by this command.`);
+  for (const key of collections) if (!kinds[key]) throw new InputError(`Choose news, events, blog, products or members. ${key} is not set up by this command.`);
   if (siteUrl && !/^https?:\/\/[^/@\s]+(\/.*)?$/.test(siteUrl)) throw new InputError('The site address must start with http:// or https://.');
   const root = await realpath(site);
   const plan = { dryRun, created: [], changed: [], kept: [], notes: [], advice: [] };
@@ -171,6 +182,7 @@ export async function installSite(site, { collections = defaultCollections, land
   }
   for (const key of collections) {
     await add(`${source}/${settings[key].folder}/${key}.11tydata.js`, dataFile(key, settings[key]));
+    if (key === 'members') await add(settings[key].levels, starterLevels);
     if (!landing) continue;
     if (await hasLanding(root, source, key)) plan.kept.push(`${source}/ (a page that lists ${key})`);
     else await add(`${source}/${settings[key].folder}/index.njk`, landingPage(key, settings[key]));

@@ -7,7 +7,7 @@ import { localTime, isDateOnly, isDiscoverable } from './dates.mjs';
 import { stageImages } from './media.mjs';
 import { markdownImages } from './content.mjs';
 import { legacyProductImages, isLegacyOriginal, productImageFields } from './product-images.mjs';
-import { refreshProductSettings } from './product-registries.mjs';
+import { refreshSettings } from './registries.mjs';
 import { commitOrPlan, lockFor } from './transaction.mjs';
 
 const recordPath = (settings, slug) => `${settings.source}/${settings.folder}/${slugOf(slug)}.md`;
@@ -38,8 +38,10 @@ export async function listRecords(settings) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) continue;
     const { data } = parseMarkdown(await readText(settings.root, recordPath(settings, slug)));
     if (data.contentType && data.contentType !== settings.contentType) continue;
-    records.push({ id: data.id || '', slug, title: data.title || slug, manufacturer: data.manufacturer || '', productType: data.productType || '', status: data.status || '', sample: Boolean(data.sampleId || data.example || data.contentStatus === 'example'), sampleId: data.sampleId || '', public: isDiscoverable(data), starts: data.starts || '', date: data.date || '', draft: data.draft ?? false, permalink: data.permalink || '' });
+    records.push({ id: data.id || '', slug, title: data.title || slug, level: data.level || '', manufacturer: data.manufacturer || '', productType: data.productType || '', status: data.status || '', sample: Boolean(data.sampleId || data.example || data.contentStatus === 'example'), sampleId: data.sampleId || '', public: isDiscoverable(data), starts: data.starts || '', date: data.date || '', draft: data.draft ?? false, permalink: data.permalink || '' });
   }
+  const levels = settings.lookups?.levelOrder ?? [], place = level => { const at = levels.indexOf(level); return at < 0 ? levels.length : at; };
+  if (settings.collection === 'members') return records.sort((a, b) => place(a.level) - place(b.level) || a.title.localeCompare(b.title, 'en', { sensitivity: 'base', numeric: true }));
   return records.sort((a, b) => settings.sortField === 'title' ? a.title.localeCompare(b.title) : Date.parse(b[settings.sortField]) - Date.parse(a[settings.sortField]) || a.title.localeCompare(b.title));
 }
 export async function imageBytes(settings, slug, imageId, variant) {
@@ -68,7 +70,7 @@ export async function saveRecord(settings, payload, options = {}) {
       merged.example = true; merged.contentStatus = 'example'; merged.noindex = true;
     }
     if (settings.allowDateOnly && isDateOnly(merged.date) && !isDateOnly(previous?.data.date)) throw Object.assign(new InputError('New publication dates need a date and time with a timezone offset.'), { field: 'date' });
-    settings = await refreshProductSettings(settings);
+    settings = await refreshSettings(settings);
     // An image is not put in the text (it has its own fields). A text that already has some keeps them, so an older entry can still be saved.
     if (markdownImages(payload.body) > markdownImages(previous?.body ?? '')) throw new InputError('Images are not added in the text. Add them with the image fields.');
     const data = settings.normalize(merged, payload.body, settings, payload.timeChoices || {});

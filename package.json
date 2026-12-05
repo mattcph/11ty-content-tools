@@ -45,7 +45,8 @@
     "build:example": "node bin/build-example.mjs",
     "test": "node --test test/*.test.mjs",
     "test:browser": "node --test test/browser/*.test.mjs",
-    "products": "node bin/content-tools.mjs products --site examples/events"
+    "products": "node bin/content-tools.mjs products --site examples/events",
+    "members": "node bin/content-tools.mjs members --site examples/events"
   },
   "dependencies": {
     "@11ty/eleventy-plugin-rss": "3.1.0",

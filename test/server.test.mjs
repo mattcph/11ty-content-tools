@@ -11,7 +11,7 @@ test('the local utility serves the form and saves through authenticated APIs wit
   assert.equal((await fetch(server.origin + '/api/catalog')).status, 403);
   const headers = { 'x-content-tools-token': server.token, 'content-type': 'application/json' };
   const catalog = await (await fetch(server.origin + '/api/catalog', { headers })).json();
-  assert.deepEqual(catalog.tools.filter(tool=>tool.available).map(tool=>tool.key),['events','news','blog','products']);
+  assert.deepEqual(catalog.tools.filter(tool=>tool.available).map(tool=>tool.key),['events','news','blog','products','members']);
   assert.equal(catalog.tools.find(tool=>tool.key==='products').available,true);
   assert.equal(catalog.tools.find(tool=>tool.key==='products').href,'/?collection=products');
   assert.equal(new URL(server.url).search,'');

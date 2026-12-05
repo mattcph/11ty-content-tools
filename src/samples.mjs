@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { sampleDefinitions } from './sample-definitions.mjs';
 import { imageBytes, listRecords, readRecord, saveRecord } from './core/records.mjs';
-import { refreshProductSettings } from './core/product-registries.mjs';
+import { refreshSettings } from './core/registries.mjs';
 import { InputError, hash } from './core/files.mjs';
 
 const sampleId = settings => `content-tools/${settings.collection}/v1`;
@@ -28,7 +28,7 @@ async function placeholderImages() {
   return Promise.all([1,2].map(async index => ({ source: 'new', clientId: `sample-${index}`, name: `sample-image-${index}.png`, data: (await readFile(new URL(`../samples/image-${index}.png`, import.meta.url))).toString('base64'), alt: `Sample placeholder graphic ${index}, for reviewing layout.` })));
 }
 export async function createSample(settings, { dryRun = false, from, plan } = {}) {
-  settings = await refreshProductSettings(settings);
+  settings = await refreshSettings(settings);
   const marker = sampleId(settings), records = await listRecords(settings), existing = records.find(item => item.sampleId === marker);
   if (existing) {
     const result = await readRecord(settings, existing.slug);
@@ -46,6 +46,10 @@ export async function createSample(settings, { dryRun = false, from, plan } = {}
       gallery = await cloneImages(settings, source);
     } else if (settings.sample.data) data = { ...data, ...settings.sample.data };
     else throw new InputError('Configure samples.products.sourceSlug or samples.products.data with valid manufacturer, productType and status values. No registries were changed.');
+  }
+  if (settings.collection === 'members') {
+    data.level = settings.lookups?.levelOrder?.[0];
+    if (!data.level) throw new InputError('Add a membership level to the levels file first. No sample was made.');
   }
   const images = gallery?.images.length ? gallery.images : await placeholderImages();
   const now = new Date(), date = now.toISOString();

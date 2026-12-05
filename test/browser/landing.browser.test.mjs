@@ -12,7 +12,7 @@ test('landing cards open the correct forms, support back navigation and retain d
   const page=await browser.newPage({viewport:{width:900,height:900}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(server.url);await page.locator('#landing').waitFor({state:'visible'});
-  assert.equal(await page.locator('.tool-card').count(),4);assert.equal(await page.locator('#workspace').isVisible(),false);
+  assert.equal(await page.locator('.tool-card').count(),5);assert.equal(await page.locator('#workspace').isVisible(),false);
   const products=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Products',exact:true})});
   assert.equal(await products.getByRole('link',{name:'Open Products'}).getAttribute('href'),'/?collection=products');
   for (const [key,label,event] of [['events','Events',true],['news','Basic News',false],['blog','Blog',false],['products','Products',false]]) {

@@ -94,6 +94,18 @@ Publication dates are optional for Products to support existing undated records.
 
 Use `productData()` and `contentPlugin()` for a standalone Eleventy catalogue. `collections.products` and `collections.publicProducts` exclude private records in public builds; the example supplies site-owned list and detail templates. Products does not create an RSS feed. The shared sitemap includes public product URLs.
 
+## Members
+
+Members is for the organisations that belong to something: a logo, a name, a membership level, a short description for the card, and a page of its own with a long description and a gallery. Install it by name (`content-tools install --collections members`, or tick it in SCMS's Site Setup): like Products it is not part of a plain install. It adds `src/members/members.11tydata.js` (`memberData`), a landing page at `/members/` (`collectionKey: members`) and, when the site has none, a starter `src/_data/memberLevels.json` with one level.
+
+A member has a name (the title), an address slug, a level, a website (optional), a short description, a long description (Markdown) and images. The first image added is the **logo** (the form's marked image, worded Logo in this tool); the others are the gallery. There is no date, author, tag or introduction, and a member is not in a feed. A member is public unless it is a draft.
+
+**Levels** are a registry in the site, `src/_data/memberLevels.json` (or `collections.members.levels` in `content-tools.config.json`): `{ "key": { "label", "showLogo", "logoSize", "order" } }`. `order` is a number that sets the place of the level in the groups (the order of the file when it is left out); `showLogo: false` is a level whose cards have no logo (observers); `logoSize` is a name the site's styles use (`large` and `small` in the starter styles, as `member-card-large` and `member-card-small`). A member must have a level the registry has.
+
+**Grouping and sorting.** `collections.members` is every member by name (capitals, accents and number length do not decide it). `collections.memberGroups` is the same members in groups, one for each level that has a member, in the order of the levels, each by name: `{ key, label, showLogo, logoSize, members }`; a member whose level is not in the registry is in a last group, "Other". `groupMembers()` and `sortMembers()` are exported from `11ty-content-tools/eleventy` for a site's own templates. The starter templates (`members-listing.njk`, `member-card.njk`, `member.njk`) draw a heading for each group, a card for each member and, for a member with a long description or a gallery, **Read more** to its own page.
+
+**SVG logos.** The logo (and only the logo) may be an SVG, at most 256 KB. It is kept as the file it is: no smaller size is made, and it is shown only through an `<img>`, where a browser runs nothing in it. It is refused, with the reason, when it is not well-formed, has a DOCTYPE or entities, a script, `foreignObject`, an element that loads something (`image`, `iframe`, `animate` and the like), an event attribute (`onload`), a script address, an `@import`, or any `href` or `url(...)` that names something but a part of the drawing (`#name`). An SVG in the gallery is refused.
+
 ## Use on another site
 
 Install this local package as a development dependency in that site:

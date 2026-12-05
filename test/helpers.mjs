@@ -16,6 +16,10 @@ export async function fixture(t, options = {}) {
   for (const file of ['index.njk','events/events.11tydata.js','events/index.njk','events/template-review.md']) await cp(join(repo,'examples/events/src',file), join(root,'src',file));
   if (options.editorial) for (const type of ['news','blog']) await cp(join(repo,'examples/events/src',type),join(root,'src',type),{recursive:true,filter: file => !file.endsWith('.md')});
   if (options.products) for (const type of ['products', '_data']) await cp(join(repo, 'examples/events/src', type), join(root, 'src', type), { recursive: true, filter: file => !file.endsWith('.md') });
+  if (options.members) {
+    await cp(join(repo, 'examples/events/src/_data/memberLevels.json'), join(root, 'src/_data/memberLevels.json'), { recursive: true });
+    await cp(join(repo, 'examples/events/src/members'), join(root, 'src/members'), { recursive: true, filter: file => !file.endsWith('.md') });
+  }
   await cp(join(repo, 'examples/events/content-tools.config.json'), join(root, 'content-tools.config.json'));
   await writeFile(join(root, 'package.json'), JSON.stringify({ type: 'module', private: true }));
   await mkdir(join(root, 'node_modules/@11ty'), { recursive: true });

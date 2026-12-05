@@ -63,3 +63,13 @@
 .product-lightbox img { display:block; max-width:85vw; max-height:80vh; object-fit:contain; }
 .product-lightbox-dismiss { position:absolute; top:0; right:0; min-width:44px; min-height:44px; background:white; border:2px solid #203040; cursor:pointer; }
 .product-lightbox-dismiss::before { content:'×'; font-size:2rem; }
+
+/* Members: a card for each member in a group for each level. The logo size is the level's (logoSize), so a site can set its own sizes. */
+.member-group { margin-block: 2rem; }
+.member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+.member-card { border: 1px solid #0003; border-radius: .5rem; padding: 1rem; display: grid; gap: .75rem; align-content: start; }
+.member-logo img { display: block; max-width: 100%; height: auto; object-fit: contain; }
+.member-card-large .member-logo img { max-height: 8rem; }
+.member-card-small .member-logo img { max-height: 4.5rem; }
+.member-logo-page img { max-height: 10rem; margin-block-end: 1rem; }
+.ct-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

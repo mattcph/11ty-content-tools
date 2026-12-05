@@ -1,0 +1,5 @@
+---
+layout: content-tools/base.njk
+---
+<h1>{{ title | escape }}</h1>
+{% for group in collections.memberGroups %}<section class="member-group" data-member-level="{{ group.key | escape }}" aria-labelledby="member-level-{{ loop.index }}"><h2 id="member-level-{{ loop.index }}">{{ group.label | escape }}</h2><div class="member-grid">{% for item in group.members %}{% include 'content-tools/member-card.njk' %}{% endfor %}</div></section>{% else %}<p>No members to show.</p>{% endfor %}

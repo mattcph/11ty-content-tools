@@ -115,7 +115,7 @@ test('an address given is used and not flagged, and one that is not an address i
 });
 
 test('a collection this command does not set up is refused', async t => {
-  await assert.rejects(installSite(await site(t), { collections: ['recipes'] }), /news, events, blog or products/);
+  await assert.rejects(installSite(await site(t), { collections: ['recipes'] }), /news, events, blog, products or members/);
 });
 
 test('the installed site builds with a list page, an entry page and the feeds', async t => {

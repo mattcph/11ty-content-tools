@@ -48,7 +48,9 @@ export async function listEntries(settings, { limit = 1000 } = {}) {
     status: record.sample ? 'sample' : record.draft === true ? 'draft' : 'published',
     date: field ? record[field] || '' : '',
     url: record.permalink.startsWith('/') ? record.permalink : prefix ? `${prefix}${record.slug}/` : '',
-    path: `${settings.source}/${settings.folder}/${record.slug}.md`
+    path: `${settings.source}/${settings.folder}/${record.slug}.md`,
+    // A tool that groups its entries (members, by level) says the group of each, for the list that shows them.
+    ...(settings.collection === 'members' ? { group: settings.lookups?.levels?.[record.level]?.label || '' } : {})
   }));
   return { entries: entries.slice(0, limit), total: entries.length };
 }

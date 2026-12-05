@@ -12,7 +12,8 @@ export const readOps = {
   meta: (all, active) => ({
     collection: active.collection, label: active.label, singular: active.singular, collections: all.map(item => ({ key: item.collection, label: item.label })), fields: active.fields,
     siteKey: hash(active.root).slice(0, 24), productActions: active.collection === 'products', timezone: active.timezone, maxImages: active.maxImages, urlPrefix: active.urlPrefix,
-    previewUrl: active.previewUrl, siteName: active.siteName, imageBytes: limits.imageBytes
+    previewUrl: active.previewUrl, siteName: active.siteName, imageBytes: limits.imageBytes, logo: active.logo === true,
+    imageTypes: active.allowSvg ? 'image/jpeg,image/png,image/webp,image/gif,image/svg+xml' : 'image/jpeg,image/png,image/webp,image/gif'
   }),
   records: (all, active) => listRecords(active),
   record: (all, active, query) => readRecord(active, query.slug),

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { loadConfigs } from './core/config.mjs';
 import { presetFor, toolCatalog } from './presets.mjs';
-import { refreshProductSettings } from './core/product-registries.mjs';
+import { refreshSettings } from './core/registries.mjs';
 import { readOps, writeOps } from './core/api.mjs';
 import { InputError } from './core/files.mjs';
 import { limits } from './core/media.mjs';
@@ -37,7 +37,7 @@ export async function startServer({ site, port = 0, collection } = {}) {
       }
       if (!equal(req.headers['x-content-tools-token'], token)) throw new InputError('Open the current utility link first.', 403);
       if (req.method === 'GET' && url.pathname === '/api/catalog') { send(200, { siteName: settings.siteName, previewUrl: settings.previewUrl, tools: toolCatalog(allSettings) }); return; }
-      const active = await refreshProductSettings(allSettings.find(item => item.collection === presetFor(url.searchParams.get('collection') || settings.collection).key));
+      const active = await refreshSettings(allSettings.find(item => item.collection === presetFor(url.searchParams.get('collection') || settings.collection).key));
       const op = url.pathname.startsWith('/api/') ? url.pathname.slice(5) : '';
       if (req.method === 'GET' && Object.hasOwn(readOps, op)) {
         const answer = await readOps[op](allSettings, active, Object.fromEntries(url.searchParams));

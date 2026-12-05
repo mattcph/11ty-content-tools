@@ -37,7 +37,7 @@ test('the site is described by its tools, with the words SCMS uses for them', as
   const described = await describe(root);
   assert.equal(described.apiVersion, apiVersion);
   assert.deepEqual(described.tools.map(tool => [tool.key, tool.label, tool.singular, tool.newLabel, tool.urlPrefix]), [
-    ['events', 'Events', 'event', 'New event', '/events/'], ['news', 'Basic News', 'news item', 'New news item', '/news/'], ['blog', 'Blog', 'blog post', 'New blog post', '/blog/'], ['products', 'Products', 'product', 'New product', '/products/']]);
+    ['events', 'Events', 'event', 'New event', '/events/'], ['news', 'Basic News', 'news item', 'New news item', '/news/'], ['blog', 'Blog', 'blog post', 'New blog post', '/blog/'], ['products', 'Products', 'product', 'New product', '/products/'], ['members', 'Members', 'member', 'New member', '/members/']]);
   assert.ok(described.tools.every(tool => tool.maxImages > 0));
 });
 

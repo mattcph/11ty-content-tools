@@ -1,0 +1,6 @@
+{
+  "sustaining": { "label": "Sustaining Member", "showLogo": true, "logoSize": "large", "order": 1 },
+  "full-a": { "label": "Full Member A", "showLogo": true, "logoSize": "large", "order": 2 },
+  "member-b": { "label": "Member B", "showLogo": true, "logoSize": "small", "order": 3 },
+  "observer": { "label": "Observer", "showLogo": false, "logoSize": "small", "order": 9 }
+}

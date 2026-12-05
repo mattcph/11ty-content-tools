@@ -55,7 +55,7 @@ test('one server serves separate News and Blog forms and record lists', async t 
   assert.equal(new URL(server.url).searchParams.get('collection'),'news');
   const headers={'x-content-tools-token':server.token,'content-type':'application/json'};
   const get=async path=>(await fetch(server.origin+path,{headers})).json();
-  const meta=await get('/api/meta');assert.equal(meta.collection,'news');assert.equal(meta.singular,'news item');assert.equal(meta.collections.length,4);
+  const meta=await get('/api/meta');assert.equal(meta.collection,'news');assert.equal(meta.singular,'news item');assert.equal(meta.collections.length,5);
   assert.equal(meta.fields.some(field=>field.key==='starts'),false);
   const blog=await get('/api/meta?collection=blog');assert.ok(blog.fields.some(field=>field.key==='categories'));
   const saved=await fetch(server.origin+'/api/save?collection=news',{method:'POST',headers,body:JSON.stringify(content('story'))});assert.equal(saved.status,200,await saved.clone().text());

@@ -3,6 +3,7 @@ import { isPublic, isDiscoverable, publicationTime, isLegacyReview, formatDate }
 export { isPublic, isDiscoverable };
 export { loadConfig, loadConfigs } from './core/config.mjs';
 import { readingMinutes, relatedPosts } from './blog.mjs';
+import { groupMembers, sortMembers } from './members.mjs';
 
 const xml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 export function publicEntries(items, { baseUrl, now = Date.now(), preview = false } = {}) {
@@ -37,6 +38,8 @@ export const eventData = options => collectionData('events', 'event', { urlPrefi
 export const newsData = options => collectionData('news', 'basic-news', { urlPrefix: '/news/', layout: 'layouts/news.njk' }, options);
 export const productData = options => collectionData('products', 'product', { urlPrefix: '/products/', layout: 'layouts/products.njk' }, options);
 export const blogData = options => collectionData('blog', 'blog', { urlPrefix: '/blog/', layout: 'layouts/blog.njk' }, options);
+export const memberData = options => collectionData('members', 'member', { urlPrefix: '/members/', layout: 'layouts/member.njk' }, options);
+export { groupMembers, sortMembers };
 const feed = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>
 <title>{{ contentToolsFeed.title | escape }}</title><link>{{ contentToolsFeed.siteUrl | escape }}</link><description>{{ contentToolsFeed.description | escape }}</description><language>{{ contentToolsFeed.language | escape }}</language>
@@ -59,7 +62,7 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
     config.addPreprocessor('contentToolsPublication', 'md,njk', (data, content) => {
       const type = state.settings.find(item => belongs(item, data));
       if (!type) return;
-      if (type.contentType !== 'product' && !Number.isFinite(publicationTime(data.date))) throw new Error(`${type.label}: ${data.page?.inputPath || data.title} needs an explicit publication date.`);
+      if (!['product', 'member'].includes(type.contentType) && !Number.isFinite(publicationTime(data.date))) throw new Error(`${type.label}: ${data.page?.inputPath || data.title} needs an explicit publication date.`);
       const legacyReview = isLegacyReview(type, data, data.page?.fileSlug);
       if (!state.preview && !isPublic(data, state.now()) && !legacyReview) return false;
       if (legacyReview) data.noindex = true;
@@ -72,6 +75,7 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
     });
     config.addGlobalData('contentToolsPreview', preview);
     config.addGlobalData('contentToolsProducts', () => state.settings.find(item => item.collection === 'products')?.lookups || {});
+    config.addGlobalData('contentToolsMemberLevels', () => state.settings.find(item => item.collection === 'members')?.lookups?.levels || {});
     config.addFilter('contentToolsFacet', (items, field) => {
       const lookups = state.settings.find(item => item.collection === 'products')?.lookups;
       return [...new Set(items.map(item => item.data[field]))].map(key => ({ key, label: field === 'manufacturer' ? lookups?.manufacturers[key]?.name || key : lookups?.productTypes[key] || key })).sort((a,b) => a.label.localeCompare(b.label));
@@ -92,7 +96,12 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
     if (state.settings.some(item => item.collection === type.collection)) throw new Error(`${type.label} is already registered. Register each collection once.`);
     if (state.settings.length && state.settings[0].siteUrl !== type.siteUrl) throw new Error('Collections in one site must share siteUrl.');
     state.settings.push(type);
-    if (collections) config.addCollection(type.collection, api => api.getFilteredByTag(type.collection).filter(item => belongs(type, item.data) && (preview || isDiscoverable(item.data, state.now()))).sort((a,b) => type.sortField === 'title' ? a.data.title.localeCompare(b.data.title) : type.sortField === 'starts' ? Date.parse(a.data.starts) - Date.parse(b.data.starts) : b.date - a.date));
+    if (collections && type.collection === 'members') {
+      const shown = api => api.getFilteredByTag('members').filter(item => belongs(type, item.data) && (preview || isDiscoverable(item.data, state.now())));
+      // The members by name, and the same members in groups, one for each level in the order the levels give.
+      config.addCollection('members', api => sortMembers(shown(api)));
+      config.addCollection('memberGroups', api => groupMembers(shown(api), type.lookups.levels, type.lookups.levelOrder));
+    } else if (collections) config.addCollection(type.collection, api => api.getFilteredByTag(type.collection).filter(item => belongs(type, item.data) && (preview || isDiscoverable(item.data, state.now()))).sort((a,b) => type.sortField === 'title' ? a.data.title.localeCompare(b.data.title) : type.sortField === 'starts' ? Date.parse(a.data.starts) - Date.parse(b.data.starts) : b.date - a.date));
     if (collections) config.addCollection(type.publicCollection, api => preview ? [] : api.getFilteredByTag(type.collection).filter(item => belongs(type, item.data) && isDiscoverable(item.data, state.now())).sort((a,b) => a.date - b.date));
     if (feeds && type.feed !== false) {
       if (!state.rss) { config.addPlugin(rssPlugin); state.rss = true; }
