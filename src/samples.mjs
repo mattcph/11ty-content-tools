@@ -27,7 +27,7 @@ async function cloneImages(settings, record) {
 async function placeholderImages() {
   return Promise.all([1,2].map(async index => ({ source: 'new', clientId: `sample-${index}`, name: `sample-image-${index}.png`, data: (await readFile(new URL(`../samples/image-${index}.png`, import.meta.url))).toString('base64'), alt: `Sample placeholder graphic ${index}, for reviewing layout.` })));
 }
-export async function createSample(settings, { dryRun = false, from } = {}) {
+export async function createSample(settings, { dryRun = false, from, plan } = {}) {
   settings = await refreshProductSettings(settings);
   const marker = sampleId(settings), records = await listRecords(settings), existing = records.find(item => item.sampleId === marker);
   if (existing) {
@@ -58,7 +58,7 @@ export async function createSample(settings, { dryRun = false, from } = {}) {
   if (settings.collection === 'blog') data.authorProfile = new URL(settings.landingUrl, settings.siteUrl || 'https://example.invalid').href;
   body += `\n\n[Back to this section](${settings.landingUrl}).\n`;
   try {
-    return await saveRecord(settings, { data, body, images, heroImage: gallery?.heroImage || images[0].clientId }, { dryRun, sourceReport: { kind: 'sample', source: source ? { slug: source.slug, id: source.data.id, etag: source.etag } : 'packaged sample', files: images.map(image => ({ name: image.name, hash: hash(Buffer.from(image.data,'base64')) })) } });
+    return await saveRecord(settings, { data, body, images, heroImage: gallery?.heroImage || images[0].clientId }, { dryRun, plan, sourceReport: { kind: 'sample', source: source ? { slug: source.slug, id: source.data.id, etag: source.etag } : 'packaged sample', files: images.map(image => ({ name: image.name, hash: hash(Buffer.from(image.data,'base64')) })) } });
   } catch (error) {
     if (!dryRun && error.status === 409) {
       const created = (await listRecords(settings)).find(item => item.sampleId === marker);
@@ -67,10 +67,10 @@ export async function createSample(settings, { dryRun = false, from } = {}) {
     throw error;
   }
 }
-export async function draftFromSample(settings, slug, { dryRun = false } = {}) {
+export async function draftFromSample(settings, slug, { dryRun = false, plan } = {}) {
   const source = await readRecord(settings, slug);
   if (source.data.sampleId !== sampleId(settings)) throw new InputError('Choose a sample created by this tool.');
   const gallery = await cloneImages(settings, source);
   const data = { ...editable(source.data), slug: await freeSlug(settings, `${source.slug}-draft`), date: new Date().toISOString(), draft: true, example: false, contentStatus: settings.fields.find(field => field.key === 'contentStatus')?.default };
-  return saveRecord(settings, { data, body: source.body, ...gallery }, { dryRun, sourceReport: { kind: 'draft-from-sample', source: { slug: source.slug, id: source.data.id } } });
+  return saveRecord(settings, { data, body: source.body, ...gallery }, { dryRun, plan, sourceReport: { kind: 'draft-from-sample', source: { slug: source.slug, id: source.data.id } } });
 }

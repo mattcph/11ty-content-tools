@@ -1,0 +1,54 @@
+/* The form of a content tool. Every rule is under :where(.ct-form), the element the form is mounted in, so it reaches nothing of the page around it, and has
+   the weight it would have without the prefix. The page around it (the package's own page, or SCMS) is not styled from here. */
+:where(.ct-form), :where(.ct-form) * { box-sizing: border-box; }
+:where(.ct-form) { font: inherit; color: inherit; }
+:where(.ct-form) fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+:where(.ct-form) .open-row, :where(.ct-form) nav, :where(.ct-form) footer, :where(.ct-form) .image-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+:where(.ct-form) h2 { font-size: 18px; font-weight: 500; margin: 0 0 16px; }
+:where(.ct-form) h3 { font-size: 15px; font-weight: 500; }
+:where(.ct-form) p { margin: 8px 0 16px; }
+:where(.ct-form) label { display: grid; gap: 6px; min-width: 0; }
+:where(.ct-form) input, :where(.ct-form) select, :where(.ct-form) textarea, :where(.ct-form) button { font: inherit; color: inherit; }
+:where(.ct-form) input, :where(.ct-form) select, :where(.ct-form) textarea { padding: 8px; border: 1px solid light-dark(#bcbcbc,#666); border-radius: 4px; background: light-dark(#fff,#262626); width: 100%; min-width: 0; }
+:where(.ct-form) button { padding: 6px 12px; min-height: 32px; border: 1px solid light-dark(#bcbcbc,#666); border-radius: 5px; background: light-dark(#fff,#333); }
+:where(.ct-form) button:active { background: light-dark(#ddd,#484848); }
+:where(.ct-form) button:disabled { opacity: .5; }
+:where(.ct-form) .primary { color: #fff; background: light-dark(#0969da,#175fba); border-color: light-dark(#0969da,#377dd3); }
+:where(.ct-form) button[aria-pressed="true"] { background: light-dark(#dedede,#505050); }
+:where(.ct-form) .open-row { align-items: end; padding-bottom: 18px; }
+:where(.ct-form) .open-row label { flex: 1; min-width: 160px; }
+:where(.ct-form) nav { border-bottom: 1px solid light-dark(#ddd,#444); padding: 12px 0 18px; margin-bottom: 22px; }
+:where(.ct-form) .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+:where(.ct-form) .wide { grid-column: 1/-1; }
+:where(.ct-form) .checkbox { display: flex; align-items: center; gap: 8px; }
+:where(.ct-form) input[type="checkbox"], :where(.ct-form) input[type="radio"] { width: auto; }
+:where(.ct-form) textarea { min-height: 100px; resize: vertical; }
+:where(.ct-form) textarea[data-markdown] { min-height: 280px; font-family: ui-monospace, monospace; }
+:where(.ct-form) .markdown-editor { min-height: 18rem; border: 1px solid light-dark(#bcbcbc,#666); border-radius: 4px; overflow: hidden; }
+:where(.ct-form) footer { border-top: 1px solid light-dark(#ddd,#444); margin-top: 24px; padding-top: 18px; }
+:where(.ct-form) footer p { flex: 1; margin: 0; min-width: 150px; }
+:where(.ct-form) #error { color: light-dark(#a30d16,#ff949c); white-space: pre-wrap; }
+:where(.ct-form) #error:empty, :where(.ct-form) #date-choices:empty { display: none; }
+:where(.ct-form) #date-choices { margin-bottom: 18px; }
+:where(.ct-form) .image-row { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 18px; border-top: 1px solid light-dark(#ddd,#444); padding: 18px 0; }
+:where(.ct-form) .image-row img { width: 140px; max-height: 140px; object-fit: contain; }
+:where(.ct-form) .image-fields { display: grid; gap: 12px; overflow-wrap: anywhere; }
+:where(.ct-form) .image-name { margin: 0; }
+:where(.ct-form) pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+:where(.ct-form) dl { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 8px 16px; overflow-wrap: anywhere; }
+:where(.ct-form) dd { margin: 0; }
+:where(.ct-form) a { color: light-dark(#075fbf,#83b8ff); }
+:where(.ct-form) [hidden] { display: none !important; }
+:where(.ct-form) .record-search { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-bottom: 1rem; }
+:where(.ct-form) .record-search label { flex: 1; min-width: min(100%, 12rem); }
+:where(.ct-form) [aria-invalid=true] { border: 2px solid #b03020; }
+:where(.ct-form) #recovery { padding: 1rem; border: 1px solid #ab8435; margin-block: 1rem; }
+:where(.ct-form) #images { border: 1px dashed #8b9aaa; padding: 1rem; border-radius: 8px; }
+:where(.ct-form) footer { position: sticky; bottom: 0; background: Canvas; z-index: 2; padding-block: 12px; box-shadow: 0 -4px 12px #0001; }
+:where(.ct-form) footer a { margin-inline: 1rem; }
+:where(.ct-form) #archive-product { color: light-dark(#a32319,#ffb4a9); }
+:where(.ct-form) #details details { padding: .5rem; border: 1px solid #8997a744; }
+:where(.ct-form) .image-row { cursor: grab; }
+:where(.ct-form) #sample-notice { padding: 1rem; border: 1px solid #8a9bad; margin-block: 1rem; }
+@media (max-width: 560px) { :where(.ct-form) .fields { grid-template-columns: minmax(0,1fr); } :where(.ct-form) .image-row { grid-template-columns: 90px minmax(0,1fr); gap: 12px; } :where(.ct-form) .image-row img { width: 90px; } }
+@media (pointer: coarse) { :where(.ct-form) button, :where(.ct-form) input, :where(.ct-form) select { min-height: 44px; } :where(.ct-form) input, :where(.ct-form) select, :where(.ct-form) textarea { font-size: 16px; } }

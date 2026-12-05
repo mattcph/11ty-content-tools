@@ -5,14 +5,18 @@ import { isDeepStrictEqual } from 'node:util';
 import { exists, hash, InputError, isObject, markdown, parent, parseMarkdown, readText, sitePath, slugOf } from './files.mjs';
 import { localTime, isDateOnly, isDiscoverable } from './dates.mjs';
 import { stageImages } from './media.mjs';
+import { markdownImages } from './content.mjs';
 import { legacyProductImages, isLegacyOriginal, productImageFields } from './product-images.mjs';
 import { refreshProductSettings } from './product-registries.mjs';
-import { acquireWriteLock, commit } from './transaction.mjs';
+import { commitOrPlan, lockFor } from './transaction.mjs';
 
 const recordPath = (settings, slug) => `${settings.source}/${settings.folder}/${slugOf(slug)}.md`;
 const storageOf = id => hash(id).slice(0, 24);
 export async function readRecord(settings, slug) {
-  const text = await readText(settings.root, recordPath(settings, slug));
+  return recordFromText(settings, slug, await readText(settings.root, recordPath(settings, slug)));
+}
+// A record as it reads from its file's text (what is saved is read the same way, before it is written).
+export async function recordFromText(settings, slug, text) {
   const { data, body } = parseMarkdown(text);
   if (data.contentType && data.contentType !== settings.contentType) throw new InputError('This record belongs to a different content type. Choose its matching collection.');
   const form = { ...data, slug, introduction: data.introduction || data.description || '', timezone: data.timezone || settings.timezone, draft: data.draft ?? false };
@@ -34,7 +38,7 @@ export async function listRecords(settings) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) continue;
     const { data } = parseMarkdown(await readText(settings.root, recordPath(settings, slug)));
     if (data.contentType && data.contentType !== settings.contentType) continue;
-    records.push({ id: data.id || '', slug, title: data.title || slug, manufacturer: data.manufacturer || '', productType: data.productType || '', status: data.status || '', sample: Boolean(data.sampleId || data.example || data.contentStatus === 'example'), sampleId: data.sampleId || '', public: isDiscoverable(data), starts: data.starts || '', date: data.date || '', draft: data.draft ?? false });
+    records.push({ id: data.id || '', slug, title: data.title || slug, manufacturer: data.manufacturer || '', productType: data.productType || '', status: data.status || '', sample: Boolean(data.sampleId || data.example || data.contentStatus === 'example'), sampleId: data.sampleId || '', public: isDiscoverable(data), starts: data.starts || '', date: data.date || '', draft: data.draft ?? false, permalink: data.permalink || '' });
   }
   return records.sort((a, b) => settings.sortField === 'title' ? a.title.localeCompare(b.title) : Date.parse(b[settings.sortField]) - Date.parse(a[settings.sortField]) || a.title.localeCompare(b.title));
 }
@@ -47,7 +51,7 @@ export async function imageBytes(settings, slug, imageId, variant) {
 
 export async function saveRecord(settings, payload, options = {}) {
   if (!isObject(payload) || !isObject(payload.data)) throw new InputError(`Provide ${settings.singular} data.`);
-  const release = await acquireWriteLock(settings);
+  const release = await lockFor(settings, options);
   const stage = await sitePath(settings.root, `.content-tools/staging/${randomUUID()}`);
   let preserve = false;
   try {
@@ -65,6 +69,8 @@ export async function saveRecord(settings, payload, options = {}) {
     }
     if (settings.allowDateOnly && isDateOnly(merged.date) && !isDateOnly(previous?.data.date)) throw Object.assign(new InputError('New publication dates need a date and time with a timezone offset.'), { field: 'date' });
     settings = await refreshProductSettings(settings);
+    // An image is not put in the text (it has its own fields). A text that already has some keeps them, so an older entry can still be saved.
+    if (markdownImages(payload.body) > markdownImages(previous?.body ?? '')) throw new InputError('Images are not added in the text. Add them with the image fields.');
     const data = settings.normalize(merged, payload.body, settings, payload.timeChoices || {});
     const target = await sitePath(settings.root, recordPath(settings, data.slug));
     if (await exists(target) && previous?.slug !== data.slug) throw new InputError('This slug is already in use. Choose another.', 409);
@@ -108,8 +114,10 @@ export async function saveRecord(settings, payload, options = {}) {
       steps.push({ from: report, to: await sitePath(settings.root, `${settings.sources}/${storage}.json`) });
     }
     if (previous && previous.slug !== data.slug) steps.push({ from: null, to: await sitePath(settings.root, recordPath(settings, previous.slug)) });
-    await commit(settings, steps, stage, options);
-    return { ...(await readRecord(settings, data.slug)), url: data.permalink || `${settings.urlPrefix}${data.slug}/` };
+    await commitOrPlan(settings, steps, stage, options);
+    // A plan has not written the file, so the record is read from the text that would be written.
+    const saved = options.plan ? await recordFromText(settings, data.slug, sourceText) : await readRecord(settings, data.slug);
+    return { ...saved, url: data.permalink || `${settings.urlPrefix}${data.slug}/` };
   } catch (e) { preserve = Boolean(e.keepRecovery); throw e; }
   finally { if (!preserve) await rm(stage, { recursive: true, force: true }); await release(preserve); }
 }

@@ -33,6 +33,9 @@ function list(value, label) {
   if (!values || !values.every(item => typeof item === 'string')) throw new InputError(`${label} must contain text values.`);
   return [...new Set(values.map(value => value.trim()).filter(Boolean))];
 }
+// The images written in a Markdown text: `![alt](address)`, `![alt][name]` and an `<img>` tag. Images belong to the entry's image fields, not to its text.
+export const markdownImages = text => (String(text).match(/!\[[^\]]*\]\([^)]*\)|!\[[^\]]*\]\[[^\]]*\]|<img\b/gi) || []).length;
+
 export function normalizeContent(raw, body, settings, choices = {}) {
   if (!isObject(raw) || typeof body !== 'string') throw new InputError('Provide content data and a Markdown body.');
   const data = { ...raw };

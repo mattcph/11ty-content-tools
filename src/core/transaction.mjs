@@ -1,4 +1,4 @@
-import { mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { exists, InputError, parent, sitePath } from './files.mjs';
 import { loadConfig } from './config.mjs';
@@ -89,4 +89,54 @@ export async function acquireWriteLock(settings) {
     await lock.writeFile(JSON.stringify({ pid: process.pid })); await lock.sync();
   } catch (e) { await lock.close(); await rm(file, { force: true }); throw e; }
   return async preserve => { await lock.close(); if (!preserve) await rm(file, { force: true }); };
+}
+
+// ---- planning: the files a change would write, for a host that commits them itself ----
+// A save, an archive or a restore is worked out in a stage folder and then committed as steps: a staged file or folder put at its place (`from` to `to`), or a
+// place emptied (`from` null). A host that has its own way of writing the site (SCMS has a journal, a draft check and an undo) asks for the plan instead:
+// `options.plan` is an object, and it gets `writes`, the files as they would be after, each with what it holds now. No lock is taken and nothing in the site is
+// changed. A file that is text is a string, and any other file (an image) is bytes. `after` is null for a file that goes.
+const textFile = /\.(md|json|txt|ya?ml|njk|html|css|m?js|svg)$/i;
+async function filesUnder(path) {
+  let info;
+  try { info = await lstat(path); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+  if (info.isSymbolicLink()) throw new InputError('Content paths must not follow symbolic links.');
+  if (!info.isDirectory()) return [{ file: path, rest: '' }];
+  const found = [];
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    for (const item of await filesUnder(join(path, entry.name))) found.push({ file: item.file, rest: item.rest ? `${entry.name}/${item.rest}` : entry.name });
+  }
+  return found;
+}
+async function contentOf(file, path) {
+  const bytes = await readFile(file);
+  return textFile.test(path) ? bytes.toString('utf8') : new Uint8Array(bytes);
+}
+const sameContent = (left, right) => left === right || (typeof left !== 'string' && typeof right !== 'string' && left !== null && right !== null && Buffer.from(left).equals(Buffer.from(right)));
+export async function planSteps(settings, steps) {
+  const changes = new Map();
+  const at = file => pathFrom(settings.root, file);
+  for (const step of steps) {
+    // What is at the place now goes (a folder put in its place replaces the folder), and what comes is put there.
+    for (const old of await filesUnder(step.to)) {
+      const path = at(old.file);
+      changes.set(path, { path, before: await contentOf(old.file, path), after: null });
+    }
+    if (!step.from) continue;
+    for (const staged of await filesUnder(step.from)) {
+      const path = staged.rest ? `${at(step.to)}/${staged.rest}` : at(step.to);
+      const was = changes.get(path);
+      changes.set(path, { path, before: was?.before ?? null, after: await contentOf(staged.file, path) });
+    }
+  }
+  return [...changes.values()].filter(change => !sameContent(change.before, change.after)).sort((left, right) => left.path.localeCompare(right.path));
+}
+// Commits the steps, or, when the caller asked for a plan, works out the files and leaves the site as it is.
+export async function commitOrPlan(settings, steps, stage, options = {}) {
+  if (options.plan) { options.plan.writes = await planSteps(settings, steps); return; }
+  return commit(settings, steps, stage, options);
+}
+// The write lock of a change that is committed here; a plan takes none (the host that commits it makes its changes one at a time).
+export async function lockFor(settings, options = {}) {
+  return options.plan ? async () => {} : acquireWriteLock(settings);
 }

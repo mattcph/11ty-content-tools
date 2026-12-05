@@ -3,15 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { loadConfigs } from './core/config.mjs';
 import { presetFor, toolCatalog } from './presets.mjs';
-import { imageBytes, listRecords, readRecord, saveRecord } from './core/records.mjs';
 import { refreshProductSettings } from './core/product-registries.mjs';
-import { addManufacturer, archiveProduct, listArchives, restoreProduct } from './core/product-actions.mjs';
-import { createSample, draftFromSample } from './samples.mjs';
-import { InputError, hash } from './core/files.mjs';
+import { readOps, writeOps } from './core/api.mjs';
+import { InputError } from './core/files.mjs';
 import { limits } from './core/media.mjs';
 import { recoverInterruptedSave } from './core/transaction.mjs';
 
-const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/drafts.js': ['drafts.js', 'text/javascript; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'] };
+// The files of public/ that the page uses, by their address: the page, its script and style, the form's own modules and style, and the editor it vendors.
+const mimes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const staticPath = /^\/(?:app\.js|styles\.css|form\/[a-z-]+\.(?:mjs|css)|vendor\/overtype\.min\.js)$/;
 const equal = (a, b) => typeof a === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 async function jsonBody(req) {
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) throw new InputError('Send JSON.', 415);
@@ -27,27 +27,24 @@ export async function startServer({ site, port = 0, collection } = {}) {
   const server = createServer(async (req, res) => {
     const send = (status, data) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
     res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff');
-    res.setHeader('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
       if (req.headers.host !== new URL(origin).host || (req.headers.origin && req.headers.origin !== origin)) throw new InputError('This utility answers only its own local origin.', 403);
       const url = new URL(req.url, origin);
-      if (req.method === 'GET' && files[url.pathname]) {
-        const [file, mime] = files[url.pathname]; res.setHeader('content-type', mime); res.end(await readFile(new URL(`../public/${file}`, import.meta.url))); return;
+      if (req.method === 'GET' && (url.pathname === '/' || staticPath.test(url.pathname))) {
+        const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+        res.setHeader('content-type', mimes[file.slice(file.lastIndexOf('.'))]); res.end(await readFile(new URL(`../public/${file}`, import.meta.url))); return;
       }
       if (!equal(req.headers['x-content-tools-token'], token)) throw new InputError('Open the current utility link first.', 403);
       if (req.method === 'GET' && url.pathname === '/api/catalog') { send(200, { siteName: settings.siteName, previewUrl: settings.previewUrl, tools: toolCatalog(allSettings) }); return; }
       const active = await refreshProductSettings(allSettings.find(item => item.collection === presetFor(url.searchParams.get('collection') || settings.collection).key));
-      if (req.method === 'GET' && url.pathname === '/api/meta') { send(200, { collection: active.collection, label: active.label, singular: active.singular, collections: allSettings.map(item => ({ key: item.collection, label: item.label })), fields: active.fields, siteKey: hash(active.root).slice(0, 24), productActions: active.collection === 'products', timezone: active.timezone, maxImages: active.maxImages, urlPrefix: active.urlPrefix, previewUrl: active.previewUrl, siteName: active.siteName, imageBytes: limits.imageBytes }); return; }
-      if (req.method === 'GET' && url.pathname === '/api/records') { send(200, await listRecords(active)); return; }
-      if (req.method === 'GET' && url.pathname === '/api/record') { send(200, await readRecord(active, url.searchParams.get('slug'))); return; }
-      if (req.method === 'GET' && url.pathname === '/api/image') { res.setHeader('content-type', 'application/octet-stream'); res.end(await imageBytes(active, url.searchParams.get('slug'), url.searchParams.get('id'), url.searchParams.get('variant'))); return; }
-      if (req.method === 'POST' && url.pathname === '/api/sample') { await jsonBody(req); send(200, await createSample(active)); return; }
-      if (req.method === 'POST' && url.pathname === '/api/draft-from-sample') { const data = await jsonBody(req); send(200, await draftFromSample(active, data.slug)); return; }
-      if (req.method === 'POST' && url.pathname === '/api/save') { send(200, await saveRecord(active, await jsonBody(req))); return; }
-      if (req.method === 'POST' && url.pathname === '/api/manufacturer') { send(200, await addManufacturer(active, await jsonBody(req))); return; }
-      if (req.method === 'GET' && url.pathname === '/api/archives') { send(200, await listArchives(active)); return; }
-      if (req.method === 'POST' && url.pathname === '/api/restore') { send(200, await restoreProduct(active, await jsonBody(req))); return; }
-      if (req.method === 'POST' && url.pathname === '/api/archive') { send(200, await archiveProduct(active, await jsonBody(req))); return; }
+      const op = url.pathname.startsWith('/api/') ? url.pathname.slice(5) : '';
+      if (req.method === 'GET' && Object.hasOwn(readOps, op)) {
+        const answer = await readOps[op](allSettings, active, Object.fromEntries(url.searchParams));
+        if (answer?.bytes) { res.setHeader('content-type', 'application/octet-stream'); res.end(answer.bytes); } else send(200, answer);
+        return;
+      }
+      if (req.method === 'POST' && Object.hasOwn(writeOps, op)) { send(200, await writeOps[op](active, await jsonBody(req), {})); return; }
       throw new InputError('Not found.', 404);
     } catch (error) { send(error.status || (error.code === 'ENOENT' ? 404 : 500), { error: error.status ? error.message : error.code === 'ENOENT' ? 'File not found.' : 'The operation failed. Your content was not saved.', fields: error.fields || {}, field: error.field }); if (!error.status && error.code !== 'ENOENT') console.error(error); }
   });

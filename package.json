@@ -20,7 +20,8 @@
     "./authoring": "./src/authoring.mjs",
     "./frontend": "./src/frontend.mjs",
     "./install": "./src/install.mjs",
-    "./samples": "./src/samples.mjs"
+    "./samples": "./src/samples.mjs",
+    "./scms": "./src/scms.mjs"
   },
   "files": [
     "bin",

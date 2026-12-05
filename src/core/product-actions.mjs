@@ -2,13 +2,13 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { exists, hash, InputError, isObject, parseMarkdown, sitePath, slugOf } from './files.mjs';
-import { acquireWriteLock, commit } from './transaction.mjs';
+import { commitOrPlan, lockFor } from './transaction.mjs';
 import { readRecord } from './records.mjs';
 import { productLookups } from './product-registries.mjs';
 
-async function transaction(settings, work) {
+async function transaction(settings, work, options = {}) {
   if (settings.collection !== 'products') throw new InputError('Choose Products for this operation.');
-  const release = await acquireWriteLock(settings), stage = await sitePath(settings.root, `.content-tools/staging/${randomUUID()}`);
+  const release = await lockFor(settings, options), stage = await sitePath(settings.root, `.content-tools/staging/${randomUUID()}`);
   let preserve = false;
   try { await mkdir(stage, { recursive: true }); return await work(stage); }
   catch (error) { preserve = Boolean(error.keepRecovery); throw error; }
@@ -22,9 +22,9 @@ export async function addManufacturer(settings, payload, options = {}) {
     const updated = { ...manufacturers, [key]: { name: payload.name.trim() } };
     const source = join(stage, 'manufacturers.json');
     await writeFile(source, JSON.stringify(Object.fromEntries(Object.entries(updated).sort(([a], [b]) => a.localeCompare(b))), null, 2) + '\n');
-    await commit(settings, [{ from: source, to: await sitePath(settings.root, settings.manufacturers) }], stage, options);
+    await commitOrPlan(settings, [{ from: source, to: await sitePath(settings.root, settings.manufacturers) }], stage, options);
     return { key, name: payload.name.trim() };
-  });
+  }, options);
 }
 export async function archiveProduct(settings, payload, options = {}) {
   return transaction(settings, async stage => {
@@ -50,9 +50,9 @@ export async function archiveProduct(settings, payload, options = {}) {
     }
     if (hash(await readFile(await sitePath(settings.root, `${settings.source}/${settings.folder}/${slug}.md`))) !== record.etag) throw new InputError('The product changed during archiving. Reload before archiving.', 409);
     await writeFile(join(bundle, 'manifest.json'), JSON.stringify({ schema: 1, slug, title: record.data.title, archivedAt: new Date().toISOString(), paths: savedPaths }));
-    await commit(settings, [{ from: bundle, to: await sitePath(settings.root, destination) }, ...steps], stage, options);
+    await commitOrPlan(settings, [{ from: bundle, to: await sitePath(settings.root, destination) }, ...steps], stage, options);
     return { archivedTo: destination };
-  });
+  }, options);
 }
 
 const archiveKey = value => {
@@ -97,7 +97,7 @@ export async function restoreProduct(settings, payload, options = {}) {
       steps.push({ from, to });
     }
     steps.push({ from: null, to: await sitePath(settings.root, prefix) });
-    await commit(settings, steps, stage, options);
+    await commitOrPlan(settings, steps, stage, options);
     return { slug, url: parsed.data.permalink || `${settings.urlPrefix}${slug}/` };
-  });
+  }, options);
 }
