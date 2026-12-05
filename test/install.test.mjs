@@ -9,6 +9,7 @@ import { repo } from './helpers.mjs';
 import { loadConfig } from '../src/core/config.mjs';
 import { saveRecord } from '../src/core/records.mjs';
 import { installSite, addPluginToConfig } from '../src/install.mjs';
+import { parse } from 'acorn';
 
 const siteConfig = `import filters from './tools/filters.mjs';
 const plugins = [filters];
@@ -31,6 +32,33 @@ async function site(t, files = {}) {
   return root;
 }
 const tree = async root => (await readdir(root, { recursive: true })).filter(name => !name.startsWith('node_modules') && !name.startsWith('dist')).sort();
+
+test('config insertion handles nested arrays, comments and trailing commas without creating holes or changing another list', () => {
+  for (const body of ['filters,', 'filters /* keep */ ,\n', 'configure({ formats: ["md", "njk"] }),', '']) {
+    const text = `import filters from './filters.mjs';\nconst options = { plugins: [filters] };\nconst plugins = [${body}];\nexport default () => options;\n`;
+    const result = addPluginToConfig(text);
+    assert.equal(result.done, 'edited');
+    assert.ok(result.text.includes('const options = { plugins: [filters] };'));
+    const program = parse(result.text, { ecmaVersion: 'latest', sourceType: 'module' });
+    const list = program.body.find(node => node.type === 'VariableDeclaration' && node.declarations[0].id.name === 'plugins').declarations[0].init;
+    assert.ok(list.elements.every(Boolean), 'no empty plugin is introduced');
+    assert.equal(list.elements.at(-1).name, 'editorial');
+    assert.equal(addPluginToConfig(result.text).done, 'kept');
+  }
+});
+
+test('ambiguous, nested-only and invalid config lists are left byte-for-byte unchanged', () => {
+  for (const code of [
+    'function setup() { const plugins = [filters]; }',
+    'const plugins = choosePlugins();', 'const plugins = [filters,,];',
+    'const example = `const plugins = [filters]`;',
+    '// const plugins = [filters];', 'const plugins = [',
+    'const plugins = []; function editorial() {}'
+  ]) {
+    const text = `import filters from './filters.mjs';\n${code}\n`;
+    assert.deepEqual(addPluginToConfig(text), { text, done: 'manual' });
+  }
+});
 
 test('a dry run says what would be added and changed and writes nothing', async t => {
   const root = await site(t);

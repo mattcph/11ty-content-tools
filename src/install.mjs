@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { parse } from 'acorn';
 import { loadConfig } from './core/config.mjs';
 import { exists, InputError, sitePath } from './core/files.mjs';
 import { installFrontend } from './frontend.mjs';
@@ -133,14 +134,22 @@ async function hasLanding(root, source, key) {
 
 // Adds the plugin to a config that lists its plugins in `const plugins = [...]`. Anything else is left alone and said in a note.
 export function addPluginToConfig(text) {
-  if (text.includes(pluginPath)) return { text, done: 'kept' };
-  const list = /^(\s*(?:const|let)\s+plugins\s*=\s*\[)([^\]]*)(\])/m.exec(text);
-  const imports = [...text.matchAll(/^import\s.+$/gm)];
-  if (!list || !imports.length || /\beditorial\b/.test(text)) return { text, done: 'manual' };
-  const body = list[2].replace(/\s+$/, '');
-  const listed = text.slice(0, list.index) + list[1] + (body.trim() ? `${body}, editorial` : 'editorial') + list[3] + text.slice(list.index + list[0].length);
-  const last = [...listed.matchAll(/^import\s.+$/gm)].at(-1), at = last.index + last[0].length;
-  return { text: `${listed.slice(0, at)}\nimport editorial from './${pluginPath}';${listed.slice(at)}`, done: 'edited' };
+  let program;
+  try { program = parse(text, { ecmaVersion: 'latest', sourceType: 'module' }); }
+  catch { return { text, done: 'manual' }; }
+  const imports = program.body.filter(node => node.type === 'ImportDeclaration');
+  if (imports.some(node => String(node.source.value).replace(/^\.\//, '') === pluginPath)) return { text, done: 'kept' };
+  const declarations = program.body.filter(node => node.type === 'VariableDeclaration' && ['const', 'let'].includes(node.kind))
+    .flatMap(node => node.declarations).filter(node => node.id.type === 'Identifier' && node.id.name === 'plugins');
+  const list = declarations.length === 1 ? declarations[0].init : null;
+  if (list?.type !== 'ArrayExpression' || list.elements.some(node => node === null) || !imports.length || /\beditorial\b/.test(text)) return { text, done: 'manual' };
+  const last = list.elements.at(-1);
+  const insertions = [
+    { at: last?.end ?? list.start + 1, text: `${last ? ', ' : ''}editorial` },
+    { at: imports.at(-1).end, text: `\nimport editorial from './${pluginPath}';` }
+  ];
+  const edited = insertions.sort((left, right) => right.at - left.at).reduce((code, insert) => code.slice(0, insert.at) + insert.text + code.slice(insert.at), text);
+  return { text: edited, done: 'edited' };
 }
 
 export async function installSite(site, { collections = defaultCollections, landing = true, dryRun = false, siteUrl = '' } = {}) {
