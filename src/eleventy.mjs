@@ -2,6 +2,7 @@ import { rssPlugin } from '@11ty/eleventy-plugin-rss';
 import { isPublic, isDiscoverable, publicationTime, isLegacyReview, formatDate } from './core/dates.mjs';
 export { isPublic, isDiscoverable };
 export { loadConfig, loadConfigs } from './core/config.mjs';
+import { loadConfig } from './core/config.mjs';
 import { readingMinutes, relatedPosts } from './blog.mjs';
 import { groupMembers, sortMembers } from './members.mjs';
 
@@ -73,6 +74,11 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
       for (const field of type.fields.filter(field => ['tags', 'lines'].includes(field.type))) data[field.key] = normalized[field.key];
       if (type.contentType === 'blog') data.readingMinutes = readingMinutes(content);
     });
+    // The settings are read again before every build, so a draft that keeps running sees a tool's new address (the page that lists it was moved) and the levels or
+    // manufacturers that changed; without this, the section links and feed links of the draft keep the old address until it is started again.
+    config.on('eleventy.before', async () => {
+      for (const type of state.settings) if (type.root) Object.assign(type, await loadConfig(type.root, type.collection));
+    });
     config.addGlobalData('contentToolsPreview', preview);
     config.addGlobalData('contentToolsProducts', () => state.settings.find(item => item.collection === 'products')?.lookups || {});
     config.addGlobalData('contentToolsMemberLevels', () => state.settings.find(item => item.collection === 'members')?.lookups?.levels || {});
@@ -106,8 +112,10 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
     if (feeds && type.feed !== false) {
       if (!state.rss) { config.addPlugin(rssPlugin); state.rss = true; }
       state.feedSettings.push(type);
-      config.addTemplate(`content-tools/${type.collection}-feed.njk`, feed, { permalink: `${type.urlPrefix}feed.xml`, layout: false, eleventyExcludeFromCollections: true,
-        contentToolsFeed: { title: `${type.siteName} — ${type.label}`, description: type.feedDescription, language: type.language, siteUrl: type.siteUrl, path: `${type.urlPrefix}feed.xml`, collection: type.publicCollection },
+      // Computed, so a feed follows the tool's address when the settings change while a draft is running.
+      config.addTemplate(`content-tools/${type.collection}-feed.njk`, feed, { layout: false, eleventyExcludeFromCollections: true,
+        eleventyComputed: { permalink: () => `${type.urlPrefix}feed.xml`,
+          contentToolsFeed: () => ({ title: `${type.siteName} — ${type.label}`, description: type.feedDescription, language: type.language, siteUrl: type.siteUrl, path: `${type.urlPrefix}feed.xml`, collection: type.publicCollection }) },
         eleventyImport: { collections: [type.publicCollection] } });
     }
   }

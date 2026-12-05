@@ -136,3 +136,31 @@ export default function(c){c.addPlugin(contentPlugin,{settings,feeds:false,sitem
   assert.match(page, /class="ct-gallery"/);
   assert.ok(existsSync(join(root, 'dist/members/acme/index.html')));
 });
+
+test('a build that runs again after the settings changed uses the new address for the section links and the feed', async t => {
+  const { root, settings } = await fixture(t);
+  await saveRecord(settings, payload());
+  await writeFile(join(root, 'eleventy.config.mjs'), `import {contentPlugin,loadConfigs} from '11ty-content-tools/eleventy';
+const settings=await loadConfigs(process.cwd(),['events']);
+export default function(c){c.addPlugin(contentPlugin,{settings,sitemap:false});c.addPassthroughCopy({'src/assets':'assets'});return {dir:{input:'src',output:'dist'},templateFormats:['md','njk','11ty.js'],markdownTemplateEngine:false,htmlTemplateEngine:'njk'};}
+`);
+  const { default: Eleventy } = await import(new URL('../node_modules/@11ty/eleventy/src/Eleventy.js', import.meta.url));
+  const before = process.cwd();
+  process.chdir(root);
+  try {
+    const site = new Eleventy('src', 'dist', { configPath: join(root, 'eleventy.config.mjs'), quietMode: true });
+    await site.init();
+    await site.write();
+    assert.ok(existsSync(join(root, 'dist/events/feed.xml')));
+    assert.match(await readFile(join(root, 'dist/events/index.html'), 'utf8'), /<nav class="ct-nav"[^>]*><a href="\/events\/">/);
+    const config = JSON.parse(await readFile(join(root, 'content-tools.config.json'), 'utf8'));
+    await writeFile(join(root, 'content-tools.config.json'), JSON.stringify({ ...config, collections: { ...config.collections, events: { ...config.collections?.events, urlPrefix: '/about/events/' } } }));
+    await writeFile(join(root, 'src/events/events.11tydata.js'), "import { eventData } from '11ty-content-tools/eleventy';\nexport default eventData({ layout: 'content-tools/event.njk', urlPrefix: '/about/events/' });\n");
+    await site.init();
+    await site.write();
+    assert.ok(existsSync(join(root, 'dist/about/events/feed.xml')), 'the feed follows the address');
+    assert.match(await readFile(join(root, 'dist/events/index.html'), 'utf8'), /<nav class="ct-nav"[^>]*><a href="\/about\/events\/">/, 'the section link follows it too');
+  } finally {
+    process.chdir(before);
+  }
+});
