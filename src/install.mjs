@@ -90,16 +90,6 @@ permalink: ${settings.urlPrefix}{% if pagination.pageNumber > 0 %}page/{{ pagina
 ---
 `;
 
-const archivePage = settings => `---
-layout: content-tools/events-listing.njk
-title: ${settings.label} archive
-contentType: listing
-eleventyExcludeFromCollections: true
-eventsView: archive
-permalink: ${settings.urlPrefix}archive/
----
-`;
-
 // A plugin file made before the package served its own templates does not register them, and a build with it stops at the first layout. Adds the import and the call.
 export function addFrontendToPlugin(text) {
   if (/\bfrontendPlugin\b/.test(text)) return { text, done: 'kept' };
@@ -242,7 +232,6 @@ export async function installSite(site, { collections = defaultCollections, land
     if (await hasLanding(root, source, key)) plan.kept.push(`${source}/ (a page that lists ${key})`);
     else {
       await add(`${source}/${settings[key].folder}/index.njk`, landingPage(key, settings[key]));
-      if (key === 'events') await add(`${source}/${settings[key].folder}/archive.njk`, archivePage(settings[key]));
     }
   }
   const pageLayout = await findPageLayout(root, source);

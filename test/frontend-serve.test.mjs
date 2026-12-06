@@ -173,3 +173,32 @@ test('a card shows its entry\'s main image, and a card without one has no empty 
   assert.match(card('With picture'), /<a class="ct-card-media"[^>]*><img src="[^"]+-card\.webp"/);
   assert.doesNotMatch(card('Hello'), /ct-card-media/);
 });
+
+test('the events archive is made by the package, follows the Events page, and gives way to a page the site wrote itself', async t => {
+  const root = await site(t);
+  const events = await loadConfig(root, 'events');
+  await saveRecord(events, { data: { title: 'Long ago', slug: 'long-ago', date: '2020-01-01T10:00', timezone: 'UTC', starts: '2020-02-01T10:00', ends: '2020-02-01T12:00', draft: false, introduction: 'Past.', location: 'Here' }, body: 'Body.', images: [] });
+  await saveRecord(events, { data: { title: 'Far ahead', slug: 'far-ahead', date: '2020-01-02T10:00', timezone: 'UTC', starts: '2099-02-01T10:00', ends: '2099-02-01T12:00', draft: false, introduction: 'Future.', location: 'There' }, body: 'Body.', images: [] });
+  build(root);
+  const upcoming = await readFile(join(root, 'dist/events/index.html'), 'utf8'), archive = await readFile(join(root, 'dist/events/archive/index.html'), 'utf8');
+  assert.match(upcoming, /Far ahead/); assert.doesNotMatch(upcoming, /Long ago/);
+  assert.match(archive, /Long ago/); assert.doesNotMatch(archive, /Far ahead/);
+  assert.match(archive, /<title>[^<]*Events archive|SITE HEADER/);
+  assert.match(archive, /href="\/events\/archive\/" aria-current="page"/);
+
+  // The Events page moves: the archive moves with it.
+  const config = JSON.parse(await readFile(join(root, 'content-tools.config.json'), 'utf8'));
+  config.collections = { ...config.collections, events: { ...config.collections?.events, landingUrl: '/whats-on/' } };
+  await writeFile(join(root, 'content-tools.config.json'), JSON.stringify(config));
+  await rm(join(root, 'src/events/index.njk'));
+  await writeFile(join(root, 'src/whats-on.njk'), '---\nlayout: content-tools/events-listing.njk\ntitle: What is on\ncontentType: listing\neleventyExcludeFromCollections: true\neventsView: upcoming\npermalink: /whats-on/\n---\n');
+  await rm(join(root, 'dist'), { recursive: true });
+  build(root);
+  assert.ok(existsSync(join(root, 'dist/whats-on/archive/index.html')));
+
+  // A site with an archive page of its own keeps it, and nothing is made twice.
+  await writeFile(join(root, 'src/past.njk'), '---\nlayout: content-tools/events-listing.njk\ntitle: Past events\ncontentType: listing\neleventyExcludeFromCollections: true\neventsView: archive\npermalink: /whats-on/archive/\n---\n');
+  await rm(join(root, 'dist'), { recursive: true });
+  build(root);
+  assert.match(await readFile(join(root, 'dist/whats-on/archive/index.html'), 'utf8'), /Past events/);
+});

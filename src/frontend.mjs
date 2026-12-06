@@ -142,9 +142,25 @@ export function productCatalog(items, lookups) {
       description: p.shortDescription, url, cardImage: p.cardImage || hero?.card || p.image, cardImageAlt: p.imageAlt || hero?.alt || '' };
   });
 }
+// Does the site already have a page of its own for the events archive? Then the package does not add one at the same address.
+function hasOwnArchive(root, source) {
+  let names;
+  try { names = readdirSync(join(root, source), { recursive: true }); } catch { return false; }
+  for (const name of names.filter(item => /\.(njk|md|html)$/.test(item) && !item.split('/').includes('node_modules')).slice(0, 5000)) {
+    try { if (/^eventsView:\s*['"]?archive['"]?\s*$/m.test(readFileSync(join(root, source, name), 'utf8'))) return true; } catch { /* unreadable: not a page */ }
+  }
+  return false;
+}
+
 export function frontendPlugin(config, { settings } = {}) {
   const types = Array.isArray(settings) ? settings : [settings], products = types.find(type => type.collection === 'products');
   servePackage(config, types[0]);
+  // The archive of past events is a page of the package, at the Events page's address and archive/. A site that wrote its own archive page keeps it.
+  const events = types.find(type => type.collection === 'events');
+  if (events && !hasOwnArchive(events.root, events.source)) config.addTemplate('content-tools/events-archive.njk', ' ', {
+    layout: 'content-tools/events-listing.njk', title: `${events.label} archive`, eventsView: 'archive', contentType: 'listing', eleventyExcludeFromCollections: true,
+    eleventyImport: { collections: ['events'] }, eleventyComputed: { permalink: () => `${events.landingUrl || events.urlPrefix}archive/` }
+  });
   if (products) config.addTemplate('content-tools/catalog.11ty.js', ({ collections }) => JSON.stringify(productCatalog(collections.products || [], products.lookups)), {
     permalink: `${products.urlPrefix}catalog.json`, layout: false, eleventyExcludeFromCollections: true, eleventyImport: { collections: ['products'] }
   });

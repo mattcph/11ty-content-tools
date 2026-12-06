@@ -212,11 +212,11 @@ test('a plain install sets up Products and Members, and asking later adds a tool
   assert.ok(landing.created.includes('src/products/index.njk'));
 });
 
-test('Events get an upcoming page and an archive page', async t => {
+test('Events get an upcoming page, and the archive is the package\'s own', async t => {
   const root = await site(t);
   await installSite(root, { collections: ['events'], siteUrl: 'https://shop.example.net' });
   assert.match(await readFile(join(root, 'src/events/index.njk'), 'utf8'), /events-listing\.njk[\s\S]*eventsView: upcoming[\s\S]*permalink: \/events\/\n/);
-  assert.match(await readFile(join(root, 'src/events/archive.njk'), 'utf8'), /eventsView: archive[\s\S]*permalink: \/events\/archive\//);
+  assert.ok(!existsSync(join(root, 'src/events/archive.njk')), 'no archive file: the package makes that page');
 });
 
 test('a plugin file written some other way is left alone, and the note says so', async t => {
