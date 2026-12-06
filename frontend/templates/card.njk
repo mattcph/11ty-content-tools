@@ -1,4 +1,6 @@
-{% include 'content-tools/card-image.njk' %}
+{#- The entry's main image as the gallery stores it, else the older image fields. (Set here: a variable set inside an include does not reach this file.) -#}
+{% set ctPicture = null %}{% for candidate in item.data.images %}{% if candidate.id == item.data.heroImage %}{% set ctPicture = candidate %}{% endif %}{% endfor %}
+{% set ctSrc = (ctPicture.card or ctPicture.src) if ctPicture else (item.data.cardImage or item.data.image) %}
 <article class="ct-card ct-card-{{ item.data.contentType | escape }}">{% if ctSrc %}<a class="ct-card-media" href="{{ item.url | escape }}" tabindex="-1" aria-hidden="true"><img src="{{ ctSrc | escape }}" alt="" loading="lazy"></a>{% endif %}
 <div class="ct-card-body">
 {% if collectionKey == 'events' %}<p class="ct-eyebrow"><time datetime="{{ item.data.starts | escape }}">{{ item.data.starts | contentToolsDate(item.data.timezone) }}</time>{% if item.data.location %} · {{ item.data.location | escape }}{% endif %}</p>{% else %}{% include 'content-tools/metadata.njk' %}{% endif %}

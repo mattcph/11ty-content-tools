@@ -154,10 +154,22 @@ test('the command line ejects by name and reports updates as JSON', async t => {
   assert.equal(ejected.status, 0, ejected.stderr);
   assert.deepEqual(JSON.parse(ejected.stdout).created.sort(), ['src/_includes/content-tools/hero.njk', 'src/assets/content-tools/content.css']);
   const dry = run(['eject', 'cards', '--dry-run']);
-  assert.equal(JSON.parse(dry.stdout).created.length, 5);
+  assert.equal(JSON.parse(dry.stdout).created.length, 4);
   assert.ok(!existsSync(join(copies(root), 'card.njk')));
   const update = JSON.parse(run(['update']).stdout);
   assert.equal(update.apply, false);
   assert.equal(update.current.length, 2);
   assert.notEqual(run(['eject']).status, 0, 'a name or --all is needed');
+});
+
+test('a card shows its entry\'s main image, and a card without one has no empty picture', async t => {
+  const root = await site(t);
+  const data = (await readFile(join(repo, 'samples/image-1.png'))).toString('base64');
+  await saveRecord(await loadConfig(root, 'news'), { data: { title: 'With picture', slug: 'with-picture', date: '2026-01-02T10:00', timezone: 'Europe/Copenhagen', draft: false, introduction: 'Has an image.' }, body: 'Body.',
+    images: [{ source: 'new', clientId: 'a', name: 'a.png', data, alt: 'A graphic', caption: '', credit: '' }], heroImage: 'a' });
+  build(root);
+  const list = await readFile(join(root, 'dist/news/index.html'), 'utf8');
+  const card = title => list.match(new RegExp(`<article class="ct-card[^>]*>(?:(?!</article>).)*>${title}</a></h2>(?:(?!</article>).)*</article>`, 's'))?.[0] ?? '';
+  assert.match(card('With picture'), /<a class="ct-card-media"[^>]*><img src="[^"]+-card\.webp"/);
+  assert.doesNotMatch(card('Hello'), /ct-card-media/);
 });

@@ -45,7 +45,7 @@ async function writeManifest(root, source, files) {
 // What a name given to `eject` stands for. A tool name is the files that draw that tool; a file name needs no extension for a template.
 const groups = {
   events: ['event', 'events-listing'], news: ['news'], blog: ['blog'], members: ['member', 'member-card', 'members-listing'],
-  products: ['products', 'product-card', 'product-listing', 'products.js'], cards: ['card', 'card-image', 'metadata', 'topics', 'pagination'],
+  products: ['products', 'product-card', 'product-listing', 'products.js'], cards: ['card', 'metadata', 'topics', 'pagination'],
   parts: ['hero', 'gallery', 'caption', 'back', 'heading'], css: ['content.css'], scripts: ['product-zoom.js', 'search-core.js', 'products.js'], page: ['page', 'base']
 };
 export function resolveNames(names, files) {
