@@ -10,11 +10,12 @@
 //   onLoaded(meta)  a tool was opened       onDirty(boolean)  unsaved text appeared or went       onError(error)  a tool could not be opened
 //   onSaved({ kind, collection, slug, title, status, date, url, draft })  an entry was saved, archived or restored
 // and gives back { open({ collection, slug }), isDirty(), isBusy(), mayLeave(), canLeave(), leave(), error(e), setTheme(theme, colors), setTitle(text), meta }.
-import { getDraft, putDraft, deleteDraft } from './drafts.mjs';
 import { markup } from './markup.mjs';
 import { createAsk } from './dialogs.mjs';
-import { markdownEditor } from './markdown-editor.mjs';
-import { fold, localNow, slugify } from './util.mjs';
+import { dataFromFields, renderFields } from './fields.mjs';
+import { createRecovery } from './recovery.mjs';
+import { createGallery } from './gallery.mjs';
+import { localNow, slugify } from './util.mjs';
 
 export function mountForm(host, options = {}) {
   const { transport, embedded = false, inPage = embedded } = options;
@@ -22,24 +23,21 @@ export function mountForm(host, options = {}) {
   host.append(...new DOMParser().parseFromString(markup, 'text/html').body.childNodes);
   const $ = selector => host.querySelector(selector);
   const all = selector => host.querySelectorAll(selector);
-  let meta, record = null, images = [], hero = '', dirty = false, busy = false, section = 'details', timeChoices = {};
+  let meta, record = null, dirty = false, busy = false, timeChoices = {};
   const setDirty = value => { if (dirty !== value) { dirty = value; options.onDirty?.(value); } };
-  let activeCollection = '', recordItems = [], slugTouched = false, recoveryTimer, recoveryCopy;
-  const recoveryKey = () => `${meta.siteKey}/${activeCollection}`;
-  const discardRecovery = () => { clearTimeout(recoveryTimer); $('#recovery').hidden = true; if (meta) deleteDraft(recoveryKey()).catch(() => {}); };
-  const slugify = value => value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120);
-  const imageObserver = new IntersectionObserver(entries => { for (const entry of entries) if (entry.isIntersecting) { imageObserver.unobserve(entry.target); loadPreview(entry.target); } }, { rootMargin: '200px' });
-  async function loadPreview(preview) {
-    const image = images.find(image => (image.id || image.clientId) === preview.dataset.imageId);
-    if (!image || image.preview || !record) return;
-    try {
-      const stored = await transport.request(scopedPath(`/api/image?slug=${encodeURIComponent(record.slug)}&id=${encodeURIComponent(image.id)}&variant=card`), { as: 'blob' });
-      const url = URL.createObjectURL(/\.svg$/i.test(image.src || '') ? new Blob([stored], { type: 'image/svg+xml' }) : stored);
-      if (!images.includes(image)) { URL.revokeObjectURL(url); return; }
-      image.preview = url; blobs.add(url); preview.src = url;
-    } catch (e) { error(e); }
-  }
-  const controls = new Map(), blobs = new Set();
+  let activeCollection = '', recordItems = [], slugTouched = false;
+  const recovery = createRecovery({
+    key: () => meta ? `${meta.siteKey}/${activeCollection}` : null,
+    snapshot: () => ({ record, form: Object.fromEntries([...controls].map(([key, el]) => [key, el.type === 'checkbox' ? el.checked : el.value])),
+      hero: gallery.hero, images: gallery.snapshot(), timeChoices, slugTouched }),
+    show: value => { $('#recovery').hidden = !value; },
+    unavailable: () => { $('#status').textContent = 'Unsaved changes · local recovery unavailable'; }
+  });
+  const discardRecovery = () => recovery.discard();
+  const controls = new Map();
+  const gallery = createGallery({ $, meta: () => meta, record: () => record,
+    request: path => transport.request(scopedPath(path), { as: 'blob' }), changed: () => changed(), review: () => renderReview(), error: e => error(e) });
+  const renderImages = () => gallery.render();
   // A request is for the tool that is open: the address says which.
   const scopedPath = path => {
     const url = new URL(path, 'http://form.invalid');
@@ -61,47 +59,15 @@ export function mountForm(host, options = {}) {
   }
   const clearError = () => { for (const control of controls.values()) { control.removeAttribute('aria-invalid'); control.removeAttribute('aria-describedby'); } for (const message of all('.field-error')) message.textContent = ''; $('#error').textContent = ''; $('#date-choices').replaceChildren(); };
   const changed = () => {
-    setDirty(true); $('#status').textContent = 'Unsaved changes'; clearTimeout(recoveryTimer);
-    recoveryTimer = setTimeout(() => {
-      const form = Object.fromEntries([...controls].map(([key, el]) => [key, el.type === 'checkbox' ? el.checked : el.value]));
-      putDraft(recoveryKey(), { record, form, hero, images: images.map(({preview, ...image}) => image), timeChoices, slugTouched }).catch(() => { $('#status').textContent = 'Unsaved changes · local recovery unavailable'; });
-    }, 400);
+    setDirty(true); $('#status').textContent = 'Unsaved changes'; recovery.schedule();
   };
-  function localNow(zone) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(p => [p.type, p.value]));
-    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-  }
-  function renderFields() {
-    let advanced;
-    if (meta.productActions) { advanced = document.createElement('details'); advanced.className = 'wide'; const summary = document.createElement('summary'); summary.textContent = 'Optional details and address'; const group = document.createElement('div'); group.className = 'fields'; advanced.append(summary, group); $('#details > .fields').append(advanced); }
-    for (const field of meta.fields) {
-      const markdown = field.type === 'markdown' && typeof window.OverType === 'function';
-      const label = document.createElement(markdown ? 'div' : 'label'); if (!markdown) label.textContent = field.label;
-      const el = markdown ? markdownEditor(field, label) : document.createElement(['textarea','markdown','lines'].includes(field.type) ? 'textarea' : field.type === 'select' ? 'select' : 'input');
-      el.id = `field-${field.key}`; el.name = field.key;
-      if (el.tagName === 'INPUT') el.type = ({ checkbox: 'checkbox', datetime: 'datetime-local', url: 'url' })[field.type] || 'text';
-      if (field.type === 'select') { el.append(new Option('Choose', '')); for (const value of field.options) el.append(new Option(field.optionLabels?.[value] || value, value)); }
-      if (field.type === 'markdown' && !markdown) el.dataset.markdown = '';
-      if (['textarea','markdown','lines'].includes(field.type)) label.classList.add('wide');
-      if (field.type === 'checkbox') { label.classList.add('checkbox'); label.prepend(el); } else if (!markdown) label.append(el);
-      el.required = Boolean(field.required);
-      const message = document.createElement('small'); message.className = 'field-error'; message.id = `error-${field.key}`; label.append(message);
-      if (field.help) { const help = document.createElement('small'); help.textContent = field.help; label.append(help); }
-      el.addEventListener('input', () => { if (field.key === 'slug') slugTouched = true; if (field.key === 'title' && !record && !slugTouched) controls.get('slug').value = slugify(el.value); changed(); if (field.type === 'datetime' || field.key === 'timezone') timeChoices = {}; renderReview(); });
-      controls.set(field.key, el); const optional = advanced && ['slug','date','timezone','author','tags','website'].includes(field.key); (optional ? advanced.querySelector('.fields') : $(`#${field.section} > .fields`)).append(label);
-    }
-    if (advanced) $('#details > .fields').append(advanced);
-  }
-  function dataFromForm() {
-    const data = {};
-    for (const field of meta.fields) {
-      const el = controls.get(field.key);
-      let value = field.type === 'checkbox' ? el.checked : el.value;
-      // A loaded offset survives a round trip, including the two occurrences of a repeated local time.
-      if (field.type === 'datetime' && record && value === record.form[field.key] && controls.get('timezone').value === record.form.timezone) value = record.data[field.key];
-      if (field.key !== 'body') data[field.key] = value;
-    }
-    return data;
+  const dataFromForm = () => dataFromFields(meta, record, controls);
+  function fieldChanged(field, el) {
+    if (field.key === 'slug') slugTouched = true;
+    if (field.key === 'title' && !record && !slugTouched) controls.get('slug').value = slugify(el.value);
+    changed();
+    if (field.type === 'datetime' || field.key === 'timezone') timeChoices = {};
+    renderReview();
   }
   function renderReview() {
     if (!meta) return;
@@ -112,21 +78,19 @@ export function mountForm(host, options = {}) {
     if (meta.collection === 'products') Object.assign(details, { Manufacturer: controls.get('manufacturer').selectedOptions[0]?.textContent || 'Choose a manufacturer', Type: controls.get('productType').selectedOptions[0]?.textContent || 'Choose a product type', Status: controls.get('status').selectedOptions[0]?.textContent || 'Choose a status' });
     if (meta.collection === 'members') Object.assign(details, { Level: controls.get('level').selectedOptions[0]?.textContent || 'Choose a level', ...(d.website ? { Website: d.website } : {}) });
     if (meta.collection === 'blog' && d.categories) details.Categories = d.categories;
-    details.Images = meta.logo ? `${images.length} · ${images.length ? 'logo selected' : 'no logo'}` : `${images.length} · ${images.length ? 'default image selected' : 'no gallery'}`;
+    details.Images = meta.logo ? `${gallery.images.length} · ${gallery.images.length ? 'logo selected' : 'no logo'}` : `${gallery.images.length} · ${gallery.images.length ? 'default image selected' : 'no gallery'}`;
     for (const [key, value] of Object.entries(details)) {
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; $('#review-details').append(dt, dd);
     }
     $('#review-body').textContent = controls.get('body').value;
   }
   function showSection(name) {
-    section = name;
     for (const button of all('[data-section]')) button.setAttribute('aria-pressed', String(button.dataset.section === name));
     for (const id of ['details', 'text', 'images', 'review']) $(`#${id}`).hidden = meta.productActions && name !== 'review' ? id === 'review' : id !== name;
     renderReview();
   }
-  function disposeImages() { for (const url of blobs) URL.revokeObjectURL(url); blobs.clear(); }
   function fresh() {
-    disposeImages(); slugTouched = false; record = null; images = []; hero = ''; timeChoices = {};
+    gallery.clear(); slugTouched = false; record = null; timeChoices = {};
     for (const field of meta.fields.filter(field => field.type === 'datetime')) controls.get(field.key).type = 'datetime-local';
     $('#sample-notice').hidden = true;
     for (const [key, el] of controls) { if (el.type === 'checkbox') el.checked = key === 'draft'; else el.value = key === 'timezone' ? meta.timezone : key === 'date' ? (meta.productActions ? '' : localNow(meta.timezone)) : key === 'status' && meta.fields.find(field => field.key === key).options.includes('current') ? 'current' : meta.fields.find(field => field.key === key).default || ''; }
@@ -152,7 +116,7 @@ export function mountForm(host, options = {}) {
     $('#sample-notice').hidden = !found.data.sampleId;
     for (const field of meta.fields.filter(field => field.type === 'datetime')) controls.get(field.key).type = found.dateOnly?.includes(field.key) ? 'date' : 'datetime-local';
     $('#legacy-image').hidden = !found.legacyImage;
-    disposeImages(); record = found; images = found.images.map(image => ({ ...image })); hero = found.data.heroImage || images[0]?.id || ''; timeChoices = {};
+    gallery.dispose(); record = found; gallery.load(found); timeChoices = {};
     for (const [key, el] of controls) {
       const value = key === 'body' ? found.body : found.form[key];
       if (el.type === 'checkbox') el.checked = Boolean(value); else el.value = Array.isArray(value) ? value.join(meta.fields.find(field => field.key === key).type === 'lines' ? '\n' : ', ') : value ?? '';
@@ -165,25 +129,6 @@ export function mountForm(host, options = {}) {
   const ask = createAsk(host, inPage);
   const canLeave = () => !dirty || confirm('Discard the unsaved changes in this form?');
   const mayLeave = async () => !dirty || await ask('Discard the unsaved changes in this form?', 'Discard changes');
-  function renderImages() {
-    imageObserver.disconnect(); $('#image-list').replaceChildren();
-    images.forEach((image, index) => {
-      const row = document.createElement('div'); row.className = 'image-row'; row.draggable = true;
-      row.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-content-image', String(index)); });
-      row.addEventListener('dragover', e => e.preventDefault());
-      row.addEventListener('drop', e => { const value = e.dataTransfer.getData('application/x-content-image'); if (!value) return; e.preventDefault(); e.stopPropagation(); const from = Number(value); if (!Number.isInteger(from) || from < 0 || from >= images.length) return; images.splice(index, 0, images.splice(from,1)[0]); changed(); renderImages(); });
-      const preview = document.createElement('img'); if (image.preview) preview.src = image.preview; else { preview.dataset.imageId = image.id; imageObserver.observe(preview); } preview.loading = 'lazy'; preview.alt = image.alt || ''; row.append(preview);
-      const fields = document.createElement('div'); fields.className = 'image-fields';
-      const name = document.createElement('p'); name.className = 'image-name'; name.textContent = image.name || `Image ${index + 1}`; fields.append(name);
-      for (const [key, text] of [['alt','Alt text'],['caption','Caption'],['credit','Credit']]) {
-        const label = document.createElement('label'); label.textContent = text; const input = document.createElement('input'); input.value = image[key] || ''; if (key === 'alt') { input.required = true; input.dataset.alt = ''; } input.addEventListener('input', () => { image[key] = input.value; if (key === 'alt') preview.alt = input.value; changed(); }); label.append(input); fields.append(label);
-      }
-      const label = document.createElement('label'); label.className = 'checkbox'; const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'default-image'; radio.checked = hero === (image.id || image.clientId); radio.addEventListener('change', () => { hero = image.id || image.clientId; changed(); renderImages(); }); label.append(radio, meta.logo ? 'Logo' : 'Default image'); fields.append(label);
-      const actions = document.createElement('div'); actions.className = 'image-actions';
-      for (const [text, offset] of [['Up', -1], ['Down', 1]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.disabled = index + offset < 0 || index + offset >= images.length; b.addEventListener('click', () => { [images[index], images[index + offset]] = [images[index + offset], images[index]]; changed(); renderImages(); }); actions.append(b); }
-      const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove'; remove.addEventListener('click', () => { images.splice(index, 1); if (hero === (image.id || image.clientId)) hero = images[0]?.id || images[0]?.clientId || ''; changed(); renderImages(); }); actions.append(remove); fields.append(actions); row.append(fields); $('#image-list').append(row);
-    }); renderReview();
-  }
   $('#new').addEventListener('click', async () => { if (!busy && await mayLeave()) { discardRecovery(); fresh(); } });
   $('#load').addEventListener('click', async () => {
     if (busy || !$('#records').value || !(await mayLeave())) return;
@@ -196,12 +141,7 @@ export function mountForm(host, options = {}) {
     if (busy) return;
     busy = true; $('#editing-fields').disabled = true;
     try {
-      files = [...files]; if (files.length + images.length > meta.maxImages) throw new Error(`Choose at most ${meta.maxImages} images.`);
-      for (const file of files) {
-        if (file.size > meta.imageBytes) throw new Error('Images must be at most 10 MB each.');
-        const url = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file); });
-        const clientId = crypto.randomUUID(); images.push({ source: 'new', clientId, name: file.name, data: url.split(',')[1], preview: url, alt: '', caption: '', credit: '' }); hero ||= clientId;
-      }
+      await gallery.add(files);
       changed(); clearError(); renderImages();
     } catch (e) { error(e); } finally { busy = false; $('#editing-fields').disabled = false; }
   }
@@ -217,7 +157,7 @@ export function mountForm(host, options = {}) {
     if (invalid) { const field = meta.fields.find(field => field.key === invalid[0]); showSection(field.section); invalid[1].closest('details')?.setAttribute('open', ''); invalid[1].reportValidity(); return; }
     clearError(); busy = true; $('#editing-fields').disabled = true; $('#status').textContent = 'Saving…';
     try {
-      const result = await request('/api/save', { originalSlug: record?.slug || '', etag: record?.etag || '', data: dataFromForm(), body: controls.get('body').value, timeChoices, heroImage: hero, images: images.map(({ preview, ...image }) => image) });
+      const result = await request('/api/save', { originalSlug: record?.slug || '', etag: record?.etag || '', data: dataFromForm(), body: controls.get('body').value, timeChoices, heroImage: gallery.hero, images: gallery.snapshot() });
       discardRecovery(); await refreshList(); await display(result); told('saved', result); $('#status').textContent = `Saved ${result.url} · ${result.data.draft ? 'draft stays out of public builds' : 'included in public builds when its publication date is reached'}`;
     } catch (e) { error(e); $('#status').textContent = 'Not saved · your form is still here'; }
     finally { busy = false; $('#editing-fields').disabled = false; }
@@ -262,9 +202,9 @@ export function mountForm(host, options = {}) {
       $('#product-actions').hidden = !meta.productActions; $('#archive-product').hidden = !meta.productActions || embedded;
       $('#record-search').value = ''; $('#record-filter').replaceChildren(new Option('All records', ''), new Option('Drafts', 'draft'), new Option('Samples', 'samples'), new Option('Ready for public build', 'public'));
       if (meta.productActions) for (const [key,label] of Object.entries(meta.fields.find(field => field.key === 'status').optionLabels)) $('#record-filter').append(new Option(label,key));
-      renderFields(); renderList(list); fresh(); $('#editor').hidden = false;
+      renderFields(meta, $, controls, fieldChanged); renderList(list); fresh(); $('#editor').hidden = false;
       await refreshArchives();
-      recoveryCopy = await getDraft(recoveryKey()).catch(() => null); $('#recovery').hidden = !recoveryCopy;
+      await recovery.suggest();
       options.onLoaded?.(meta);
     } catch (e) { error(e); options.onError?.(e); }
     finally { busy = false; $('#editing-fields').disabled = false; }
@@ -285,14 +225,14 @@ export function mountForm(host, options = {}) {
     catch (e) { error(e); }
     finally { busy = false; $('#restore-product').disabled = false; $('#editing-fields').disabled = false; }
   });
-  $('#discard-draft').addEventListener('click', () => { recoveryCopy = null; discardRecovery(); });
+  $('#discard-draft').addEventListener('click', () => { recovery.forget(); discardRecovery(); });
   $('#restore-draft').addEventListener('click', async () => {
-    if (!recoveryCopy || busy) return;
-    const saved = recoveryCopy;
+    if (!recovery.copy || busy) return;
+    const saved = recovery.copy;
     if (saved.record) await display(saved.record);
     for (const [key,value] of Object.entries(saved.form)) { const control = controls.get(key); if (!control) continue; if (control.type === 'checkbox') control.checked = value; else control.value = value; }
-    images = saved.images.map(image => ({ ...image, ...(image.source === 'new' ? { preview: `data:image/*;base64,${image.data}` } : {}) }));
-    hero = saved.hero; timeChoices = saved.timeChoices; slugTouched = saved.slugTouched; setDirty(true); renderImages(); $('#recovery').hidden = true; $('#status').textContent = 'Restored unsaved changes · save when ready';
+    gallery.restore(saved);
+    timeChoices = saved.timeChoices; slugTouched = saved.slugTouched; setDirty(true); renderImages(); $('#recovery').hidden = true; $('#status').textContent = 'Restored unsaved changes · save when ready';
   });
 
   $('#create-sample').addEventListener('click', async () => {
