@@ -8,6 +8,7 @@ import { readOps, writeOps } from './core/api.mjs';
 import { InputError } from './core/files.mjs';
 import { limits } from './core/media.mjs';
 import { recoverInterruptedSave } from './core/transaction.mjs';
+import { writeRecovery } from './core/draft-recovery.mjs';
 
 // The files of public/ that the page uses, by their address: the page, its script and style, the form's own modules and style, and the editor it vendors.
 const mimes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -45,6 +46,7 @@ export async function startServer({ site, port = 0, collection } = {}) {
         return;
       }
       if (req.method === 'POST' && Object.hasOwn(writeOps, op)) { send(200, await writeOps[op](active, await jsonBody(req), {})); return; }
+      if (req.method === 'POST' && op === 'recovery') { send(200, await writeRecovery(active, await jsonBody(req))); return; }
       throw new InputError('Not found.', 404);
     } catch (error) { send(error.status || (error.code === 'ENOENT' ? 404 : 500), { error: error.status ? error.message : error.code === 'ENOENT' ? 'File not found.' : 'The operation failed. Your content was not saved.', fields: error.fields || {}, field: error.field }); if (!error.status && error.code !== 'ENOENT') console.error(error); }
   });

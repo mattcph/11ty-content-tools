@@ -10,6 +10,7 @@ const executablePath = process.env.CHROME_PATH || chromium.executablePath();
 test('the form shown inside SCMS asks before it lets typed text go, in the page itself and not in the browser\'s own box', { skip: !existsSync(executablePath) }, async t => {
   const { root } = await fixture(t), server = await startServer({ site: root }); t.after(server.close);
   const meta = await (await fetch(`${server.origin}/api/meta?collection=events`, { headers: { 'x-content-tools-token': server.token } })).json();
+  delete meta.recoveryVersion; // This transport only models loading and departure questions.
   const browser = await chromium.launch({ executablePath, headless: true }); t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
   const boxes = [], errors = [];

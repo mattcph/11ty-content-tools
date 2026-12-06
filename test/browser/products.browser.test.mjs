@@ -62,7 +62,10 @@ test('Products supports registries, manufacturer addition, highlights, gallery, 
   await page.locator('#record-search').fill('No such product'); assert.equal(await page.locator('#records option[value="browser-product"]').count(), 0);
   await page.locator('#record-search').fill('Browser manufacturer'); assert.equal(await page.locator('#records option[value="browser-product"]').count(), 1); await page.locator('#record-search').fill('');
   await page.getByLabel('Short description', { exact: true }).fill('Recovered description.'); await page.waitForTimeout(650);
-  page.once('dialog', dialog => dialog.accept()); await page.reload(); await page.locator('#recovery').waitFor({ state: 'visible' });
+  page.once('dialog', dialog => dialog.accept()); await page.reload(); await page.locator('#editor').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#recovery').isVisible(), false, 'an existing product\'s copy is not offered for a new product');
+  await page.locator('#records').selectOption('browser-product'); await page.getByRole('button', { name: 'Load product', exact: true }).click();
+  await page.locator('#recovery').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Restore unsaved changes', exact: true }).click();
   assert.equal(await page.getByLabel('Short description', { exact: true }).inputValue(), 'Recovered description.');
   await page.getByRole('button', { name: 'Save product', exact: true }).click(); await page.getByRole('status').filter({ hasText: 'Saved /products/browser-product/' }).waitFor();

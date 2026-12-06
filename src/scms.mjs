@@ -8,6 +8,7 @@ import { refreshSettings } from './core/registries.mjs';
 import { InputError } from './core/files.mjs';
 import { entriesAt, isSetUp, listEntries, moveEntries } from './core/entries.mjs';
 import { presetFor, toolCatalog } from './presets.mjs';
+import { writeRecovery } from './core/draft-recovery.mjs';
 
 // Changed only when what `describe`, `read` or `plan` answer changes in a way that an older SCMS would not understand.
 export const apiVersion = 1;
@@ -46,6 +47,13 @@ export async function plan(root, request) {
   const planned = {};
   const result = await writeOps[request.op](active, request.body, { plan: planned });
   return { result, writes: planned.writes ?? [] };
+}
+
+// Optional v1 capability: private unsaved forms, independent of content plans,
+// draft builds and undo. Only this fixed private store is writable here.
+export async function recovery(root, request) {
+  const { active } = await scope(root, request.collection);
+  return writeRecovery(active, request.body);
 }
 
 // The entries of every tool the site has set up (its data file is there), whether or not a page lists them, for a list of them all:

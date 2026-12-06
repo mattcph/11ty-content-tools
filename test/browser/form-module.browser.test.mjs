@@ -11,6 +11,7 @@ const executablePath = process.env.CHROME_PATH || chromium.executablePath();
 test('the form mounts in any element with a transport it is given, and tells the page about loading, changing, saving and leaving', { skip: !existsSync(executablePath) }, async t => {
   const { root } = await fixture(t), server = await startServer({ site: root }); t.after(server.close);
   const meta = await (await fetch(`${server.origin}/api/meta?collection=events`, { headers: { 'x-content-tools-token': server.token } })).json();
+  delete meta.recoveryVersion; // This deliberately minimal transport has no recovery service.
   const browser = await chromium.launch({ executablePath, headless: true }); t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 900, height: 1000 } });
   const errors = [];
