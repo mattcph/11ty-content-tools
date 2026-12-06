@@ -202,3 +202,24 @@ test('the events archive is made by the package, follows the Events page, and gi
   build(root);
   assert.match(await readFile(join(root, 'dist/whats-on/archive/index.html'), 'utf8'), /Past events/);
 });
+
+test('every entry page has a description: its own, else the short description or introduction, else one made from the entry', async t => {
+  const root = await site(t);
+  await installSite(root, { collections: ['news', 'events', 'products', 'members'], siteUrl: 'https://demo.example.org' });
+  await writeFile(join(root, 'src/_includes/layouts/base.njk'), '<html><head><meta name="description" content="{{ description | escape }}"></head><body>{{ content | safe }}</body></html>\n');
+  await writeFile(join(root, 'src/_data/manufacturers.json'), '{"acme":{"name":"Acme"}}\n');
+  const product = (slug, extra = '') => writeFile(join(root, `src/products/${slug}.md`), `---\nid: ${slug}\nslug: ${slug}\ntitle: Product ${slug}\nmanufacturer: acme\nproductType: product\nstatus: current\nimage: /assets/x.webp\nimageAlt: x\ncardImage: /assets/x.webp\n${extra}---\nLong text.\n`);
+  await product('short', 'shortDescription: A short text.\n');
+  await product('own', 'shortDescription: A short text.\ndescription: Written by hand.\n');
+  const member = (slug, extra = '') => writeFile(join(root, `src/members/${slug}.md`), `---\ntitle: Member ${slug}\nslug: ${slug}\nlevel: sustaining\ndraft: false\ncontentType: member\nid: m-${slug}\nimages: []\nheroImage: ''\n${extra}---\n`);
+  await member('with', 'shortDescription: About this member.\n');
+  await member('without');
+  await writeFile(join(root, 'src/news/notes.md'), '---\ntitle: Notes\nslug: notes\ndate: 2026-01-01T10:00:00+00:00\ntimezone: UTC\ndraft: false\ncontentType: basic-news\nintroduction: Plain introduction.\nid: n-1\nimages: []\nheroImage: ""\n---\nBody.\n');
+  build(root);
+  const described = async path => /<meta name="description" content="([^"]*)"/.exec(await readFile(join(root, 'dist', path, 'index.html'), 'utf8'))?.[1];
+  assert.equal(await described('products/short'), 'A short text.');
+  assert.equal(await described('products/own'), 'Written by hand.', 'a description that is written is kept');
+  assert.equal(await described('members/with'), 'About this member.');
+  assert.equal(await described('members/without'), 'Member without, Sustaining');
+  assert.equal(await described('news/notes'), 'Plain introduction.');
+});

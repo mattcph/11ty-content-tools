@@ -32,9 +32,24 @@ export function sitemapXml(entries) {
   if (Buffer.byteLength(result) > 50 * 1024 * 1024) throw new Error('This sitemap needs an index: it exceeds 50 MB.');
   return result;
 }
+// What a page says about an entry (a site's layout puts it in the page's description, and a build can require one). The entry's own description wins; then
+// the short description (products and members) or the introduction; then something made from what the entry has, so no page is left without one.
+export function entryDescription(collection, data) {
+  const own = [data.description, data.shortDescription, data.introduction].map(value => String(value ?? '').trim()).find(Boolean);
+  if (own) return own;
+  const title = String(data.title ?? '').trim();
+  if (collection === 'members') {
+    const level = data.contentToolsMemberLevels?.[data.level]?.label;
+    return level ? `${title}, ${level}` : title;
+  }
+  return title;
+}
 function collectionData(collection, contentType, defaults, options = {}) {
   const { urlPrefix = defaults.urlPrefix, layout = defaults.layout } = options;
-  return { tags: [collection], contentType, layout, eleventyComputed: { permalink: data => data.permalink || `${urlPrefix}${data.slug || data.page.fileSlug}/` } };
+  return { tags: [collection], contentType, layout, eleventyComputed: {
+    permalink: data => data.permalink || `${urlPrefix}${data.slug || data.page.fileSlug}/`,
+    description: data => entryDescription(collection, data)
+  } };
 }
 export const eventData = options => collectionData('events', 'event', { urlPrefix: '/events/', layout: 'layouts/event.njk' }, options);
 export const newsData = options => collectionData('news', 'basic-news', { urlPrefix: '/news/', layout: 'layouts/news.njk' }, options);

@@ -158,7 +158,7 @@ export function frontendPlugin(config, { settings } = {}) {
   // The archive of past events is a page of the package, at the Events page's address and archive/. A site that wrote its own archive page keeps it.
   const events = types.find(type => type.collection === 'events');
   if (events && !hasOwnArchive(events.root, events.source)) config.addTemplate('content-tools/events-archive.njk', ' ', {
-    layout: 'content-tools/events-listing.njk', title: `${events.label} archive`, eventsView: 'archive', contentType: 'listing', eleventyExcludeFromCollections: true,
+    layout: 'content-tools/events-listing.njk', title: `${events.label} archive`, description: `Past ${events.label.toLowerCase()}.`, eventsView: 'archive', contentType: 'listing', eleventyExcludeFromCollections: true,
     eleventyImport: { collections: ['events'] }, eleventyComputed: { permalink: () => `${events.landingUrl || events.urlPrefix}archive/` }
   });
   if (products) config.addTemplate('content-tools/catalog.11ty.js', ({ collections }) => JSON.stringify(productCatalog(collections.products || [], products.lookups)), {
