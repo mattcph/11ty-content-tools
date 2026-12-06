@@ -45,7 +45,13 @@ export async function createSample(settings, { dryRun = false, from, plan } = {}
       data = { ...editable(source.data), title: `Sample copy of ${source.data.title}` }; body = source.body;
       gallery = await cloneImages(settings, source);
     } else if (settings.sample.data) data = { ...data, ...settings.sample.data };
-    else throw new InputError('Configure samples.products.sourceSlug or samples.products.data with valid manufacturer, productType and status values. No registries were changed.');
+    else {
+      // No source product and no configured sample: use the first choices the site's registries have, so a site that has set up one manufacturer can make a sample.
+      const { manufacturers = {}, productTypes = {}, statuses = {} } = settings.lookups || {};
+      const [manufacturer] = Object.keys(manufacturers), [productType] = Object.keys(productTypes), status = Object.hasOwn(statuses, 'current') ? 'current' : Object.keys(statuses)[0];
+      if (!manufacturer || !productType || !status) throw new InputError('Add a manufacturer first (the Products form can add one), or configure samples.products.data with valid manufacturer, productType and status values. No registries were changed.');
+      data = { ...data, manufacturer, productType, status };
+    }
   }
   if (settings.collection === 'members') {
     data.level = settings.lookups?.levelOrder?.[0];

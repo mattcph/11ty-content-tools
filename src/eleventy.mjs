@@ -5,6 +5,7 @@ export { loadConfig, loadConfigs } from './core/config.mjs';
 import { loadConfig } from './core/config.mjs';
 import { readingMinutes, relatedPosts } from './blog.mjs';
 import { groupMembers, sortMembers } from './members.mjs';
+import { eventsView } from './events.mjs';
 
 const xml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 export function publicEntries(items, { baseUrl, now = Date.now(), preview = false } = {}) {
@@ -96,6 +97,7 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
       return url.href;
     });
     config.addFilter('contentToolsDate', (value, zone = state.settings[0].timezone) => formatDate(value, zone, state.settings[0].dateFormat));
+    config.addFilter('contentToolsEventsView', (items, view) => eventsView(items, view, state.now()));
     config.addFilter('contentToolsRelatedPosts', (items, url, tags, categories, limit) => relatedPosts(items || [], url, tags, categories, limit, state.now()));
   } else if (state.preview !== preview) throw new Error('All content types must use the same preview mode.');
   for (const type of selected) {

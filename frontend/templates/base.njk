@@ -20,7 +20,7 @@
 </head>
 <body class="ct-site">
   <nav class="ct-nav" aria-label="Content sections">{% for section in contentTools.sections %}<a href="{{ section.path | escape }}">{{ section.label | escape }}</a>{% endfor %}</nav>
-  <main class="ct-shell">{{ content | safe }}</main>
+  <main>{{ content | safe }}</main>
 <script src="/assets/content-tools/product-zoom.js" defer></script>
 </body>
 </html>
