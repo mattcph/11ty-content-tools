@@ -1,0 +1,1 @@
+{% for section in contentTools.sections %}{% if section.key == ctKey %}<p class="ct-back"><a href="{{ section.path | escape }}">&larr; Back to {{ section.label | escape }}</a></p>{% endif %}{% endfor %}

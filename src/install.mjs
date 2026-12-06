@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { parse } from 'acorn';
 import { loadConfig } from './core/config.mjs';
 import { exists, InputError, sitePath } from './core/files.mjs';
-import { installFrontend } from './frontend.mjs';
+import { installFrontend, findPageLayout } from './frontend.mjs';
 
 // `notes` are what the site still needs before it works; `advice` is what it may want, such as its own layouts, feed links and a sitemap with these pages in it.
 // Sets a site up to use the toolkit. It adds the files a site needs and makes two small, repeatable edits, and it never replaces a file
@@ -17,8 +17,8 @@ const kinds = {
   products: { data: 'productData', layout: 'products' },
   members: { data: 'memberData', layout: 'member' }
 };
-// What a plain install sets up. Products and Members are asked for by name: a site may already have its own catalogue or its own members page.
-const defaultCollections = ['news', 'events', 'blog'];
+// What a plain install sets up. A site that already has a page that lists one of these keeps it: nothing is written over it.
+const defaultCollections = ['news', 'events', 'blog', 'products', 'members'];
 const configFiles = ['eleventy.config.js', 'eleventy.config.mjs'];
 const sitemapFiles = ['sitemap.11ty.js', 'sitemap.xml.njk', 'sitemap.njk'];
 const placeholderUrl = 'https://example.test';
@@ -29,23 +29,43 @@ const ignoreBlock = '# >>> 11ty content tools (managed block)\n.content-tools/\n
 const pluginFile = (collections, sitemap) => `import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentPlugin, loadConfigs } from '11ty-content-tools/eleventy';
+import { frontendPlugin } from '11ty-content-tools/frontend';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const settings = await loadConfigs(root, [${collections.map(key => `'${key}'`).join(', ')}]);
 export default function editorial(config, site = {}) {
   contentPlugin(config, { settings, preview: Boolean(site.edit) || process.env.CONTENT_TOOLS_PREVIEW === '1', sitemap: ${sitemap} });
+  frontendPlugin(config, { settings });
 }
 `;
 const dataFile = (key, settings) => `import { ${kinds[key].data} } from '11ty-content-tools/eleventy';
 export default ${kinds[key].data}({ layout: 'content-tools/${kinds[key].layout}.njk', urlPrefix: '${settings.urlPrefix}' });
 `;
 // The levels a new Members tool starts with, for a site that has no levels file of its own. The site edits the file; the form's Level choice reads it.
-const starterLevels = `${JSON.stringify({ member: { label: 'Member', showLogo: true, logoSize: 'large', order: 1 } }, null, 2)}\n`;
+const starterLevels = `${JSON.stringify({
+  sustaining: { label: 'Sustaining', showLogo: true, logoSize: 'large', order: 1 },
+  'level-a': { label: 'Level A', showLogo: true, logoSize: 'large', order: 2 },
+  'level-b': { label: 'Level B', showLogo: true, logoSize: 'small', order: 3 },
+  'level-c': { label: 'Level C', showLogo: true, logoSize: 'small', order: 4 },
+  observer: { label: 'Observer', showLogo: false, logoSize: 'small', order: 5 }
+}, null, 2)}\n`;
+// The choices a new Products tool starts with, for a site that has none: no manufacturers (the form adds them) and the lifecycle labels the public pages use.
+const starterManufacturers = '{}\n';
+const starterTaxonomy = `${JSON.stringify({ productTypes: { product: 'Product' }, statuses: { current: 'Current', discontinued: 'Discontinued', archived: 'Archived' } }, null, 2)}\n`;
 const landingPage = (key, settings) => key === 'members' ? `---
 layout: content-tools/members-listing.njk
 title: ${settings.label}
 contentType: listing
 eleventyExcludeFromCollections: true
 collectionKey: members
+permalink: ${settings.urlPrefix}
+---
+` : key === 'events' ? `---
+layout: content-tools/events-listing.njk
+title: ${settings.label}
+contentType: listing
+eleventyExcludeFromCollections: true
+collectionKey: events
+eventsView: upcoming
 permalink: ${settings.urlPrefix}
 ---
 ` : key === 'products' ? `---
@@ -69,6 +89,26 @@ pagination:
 permalink: ${settings.urlPrefix}{% if pagination.pageNumber > 0 %}page/{{ pagination.pageNumber + 1 }}/{% endif %}
 ---
 `;
+
+const archivePage = settings => `---
+layout: content-tools/events-listing.njk
+title: ${settings.label} archive
+contentType: listing
+eleventyExcludeFromCollections: true
+eventsView: archive
+permalink: ${settings.urlPrefix}archive/
+---
+`;
+
+// A plugin file made before the package served its own templates does not register them, and a build with it stops at the first layout. Adds the import and the call.
+export function addFrontendToPlugin(text) {
+  if (/\bfrontendPlugin\b/.test(text)) return { text, done: 'kept' };
+  const call = /^([ \t]*)contentPlugin\(config, \{[^\n]*\}\);[ \t]*$/m.exec(text), line = /^import \{[^}\n]*\} from '11ty-content-tools\/eleventy';[ \t]*$/m.exec(text);
+  if (!call || !line) return { text, done: 'manual' };
+  const withCall = text.slice(0, call.index + call[0].length) + `\n${call[1]}frontendPlugin(config, { settings });` + text.slice(call.index + call[0].length);
+  const at = line.index + line[0].length;
+  return { text: withCall.slice(0, at) + "\nimport { frontendPlugin } from '11ty-content-tools/frontend';" + withCall.slice(at), done: 'edited' };
+}
 
 // Adds collections to the list a plugin file made by this command loads. A file written some other way is left alone and said in a note.
 export function addCollectionsToPlugin(text, collections) {
@@ -156,7 +196,7 @@ export async function installSite(site, { collections = defaultCollections, land
   for (const key of collections) if (!kinds[key]) throw new InputError(`Choose news, events, blog, products or members. ${key} is not set up by this command.`);
   if (siteUrl && !/^https?:\/\/[^/@\s]+(\/.*)?$/.test(siteUrl)) throw new InputError('The site address must start with http:// or https://.');
   const root = await realpath(site);
-  const plan = { dryRun, created: [], changed: [], kept: [], notes: [], advice: [] };
+  const plan = { dryRun, layout: null, created: [], changed: [], kept: [], notes: [], advice: [] };
   const add = async (path, text) => {
     const file = await sitePath(root, path);
     if (await exists(file)) { plan.kept.push(path); return false; }
@@ -185,18 +225,32 @@ export async function installSite(site, { collections = defaultCollections, land
   if (plugin === null) await add(pluginPath, pluginFile(collections, !ownSitemap));
   else {
     const patched = addCollectionsToPlugin(plugin, collections);
-    if (patched.done === 'edited') await edit(pluginPath, patched.text, `Added ${collections.filter(key => !plugin.includes(`'${key}'`)).join(', ')} to the collections it loads.`);
-    else if (patched.done === 'manual') plan.notes.push(`${pluginPath} was not written by this command, so ${collections.join(', ')} were not added to it. Add them to its loadConfigs list.`);
+    const withFrontend = addFrontendToPlugin(patched.done === 'manual' ? plugin : patched.text);
+    const notes = [];
+    if (patched.done === 'edited') notes.push(`Added ${collections.filter(key => !plugin.includes(`'${key}'`)).join(', ')} to the collections it loads.`);
+    if (withFrontend.done === 'edited') notes.push('Registered the package templates and styles (frontendPlugin).');
+    if (notes.length) await edit(pluginPath, withFrontend.text, notes.join(' '));
     else plan.kept.push(pluginPath);
+    if (patched.done === 'manual') plan.notes.push(`${pluginPath} was not written by this command, so ${collections.join(', ')} were not added to it. Add them to its loadConfigs list.`);
+    if (withFrontend.done === 'manual') plan.notes.push(`${pluginPath} does not register the package templates. Add: import { frontendPlugin } from '11ty-content-tools/frontend'; and frontendPlugin(config, { settings }); next to contentPlugin.`);
   }
   for (const key of collections) {
     await add(`${source}/${settings[key].folder}/${key}.11tydata.js`, dataFile(key, settings[key]));
     if (key === 'members') await add(settings[key].levels, starterLevels);
+    if (key === 'products') { await add(settings[key].manufacturers, starterManufacturers); await add(settings[key].taxonomy, starterTaxonomy); }
     if (!landing) continue;
     if (await hasLanding(root, source, key)) plan.kept.push(`${source}/ (a page that lists ${key})`);
-    else await add(`${source}/${settings[key].folder}/index.njk`, landingPage(key, settings[key]));
+    else {
+      await add(`${source}/${settings[key].folder}/index.njk`, landingPage(key, settings[key]));
+      if (key === 'events') await add(`${source}/${settings[key].folder}/archive.njk`, archivePage(settings[key]));
+    }
   }
-  const frontend = await installFrontend(root, { dryRun });
+  const pageLayout = await findPageLayout(root, source);
+  // Only the page file is written, because it holds the site's layout. The package serves the other templates and the styles itself; `content-tools eject` copies any of them to change it.
+  const frontend = await installFrontend(root, { dryRun, pageLayout, only: ['templates/page.njk'] });
+  // Where the tools' pages are drawn: inside the site's own layout, or on the package's plain page. Changing it is one line of content-tools/page.njk.
+  plan.layout = pageLayout ? `${source}/_includes/${pageLayout}` : null;
+  if (!pageLayout) plan.advice.push(`No page layout of the site was found, so the pages of the tools use their own plain page. To use the site's layout, change the layout line of ${source}/_includes/content-tools/page.njk to its path inside _includes.`);
   plan.created.push(...frontend.created); plan.kept.push(...frontend.kept);
 
   const configName = (await Promise.all(configFiles.map(async file => await readIf(root, file) === null ? null : file))).find(Boolean);
@@ -223,8 +277,8 @@ export async function installSite(site, { collections = defaultCollections, land
     return { path, text: await readIf(root, path) ?? dataFile(key, settings[key]) };
   }));
   const plain = dataFiles.filter(item => /layout:\s*'content-tools\//.test(item.text)), own = dataFiles.filter(item => !plain.includes(item));
-  if (ownLayouts && plain.length) plan.advice.push(`${plain.map(item => item.path).join(', ')} use${plain.length === 1 ? 's' : ''} the plain templates in ${source}/_includes/content-tools. To use your own page layout, change the layout line in ${plain.length === 1 ? 'it' : 'each'}.`);
-  if (own.length && !await includesText(root, source, 'contentTools.feeds')) plan.advice.push(`The feed links are not in your page layout yet. Add them to the head of ${await readIf(root, `${layoutsFolder}/base.njk`) === null ? `your layout in ${layoutsFolder}` : `${layoutsFolder}/base.njk`}. The snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`);
+  if (ownLayouts && plain.length && !pageLayout) plan.advice.push(`${plain.map(item => item.path).join(', ')} use${plain.length === 1 ? 's' : ''} the plain templates in ${source}/_includes/content-tools. To use your own page layout, change the layout line in ${plain.length === 1 ? 'it' : 'each'}.`);
+  if ((own.length || pageLayout) && !await includesText(root, source, 'contentTools.feeds')) plan.advice.push(`The feed links are not in your page layout yet. Add them to the head of ${await readIf(root, `${layoutsFolder}/base.njk`) === null ? `your layout in ${layoutsFolder}` : `${layoutsFolder}/base.njk`}. The snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`);
   if (ownSitemap && !/sitemapXml|publicEntries/.test(ownSitemap.text)) plan.advice.push(`${ownSitemap.path} does not list your News, Events and Blog pages. Use publicEntries and sitemapXml from 11ty-content-tools/eleventy in it.`);
   return plan;
 }

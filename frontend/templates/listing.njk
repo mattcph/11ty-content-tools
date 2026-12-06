@@ -1,5 +1,5 @@
 ---
-layout: content-tools/base.njk
+layout: content-tools/page.njk
 ---
-<h1>{{ title | escape }}</h1><div class="ct-cards">{% for item in entries %}{% include 'content-tools/card.njk' %}{% else %}<p>No items to show.</p>{% endfor %}</div>
+{% include 'content-tools/heading.njk' %}<div class="ct-cards">{% for item in entries %}{% include 'content-tools/card.njk' %}{% else %}<p class="ct-empty">Nothing to show yet.</p>{% endfor %}</div>
 {% include 'content-tools/pagination.njk' %}

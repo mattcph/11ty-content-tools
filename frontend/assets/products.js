@@ -11,38 +11,53 @@ const text = value => String(value ?? '');
 
 function card(record) {
   const article = document.createElement('article');
-  article.className = 'product-card';
+  article.className = 'product-card ct-card';
   article.dataset.productId = record.id;
 
   const imageLink = document.createElement('a');
-  imageLink.className = 'product-card-image';
+  imageLink.className = 'product-card-image ct-card-media ct-card-media-contain';
+  imageLink.tabIndex = -1;
+  imageLink.setAttribute('aria-hidden', 'true');
   imageLink.href = record.url;
   const image = document.createElement('img');
   image.src = record.cardImage;
-  image.alt = text(record.cardImageAlt);
+  image.alt = '';
   image.width = Number(record.cardImageWidth || 640);
   image.height = Number(record.cardImageHeight || 400);
   image.loading = 'lazy';
   imageLink.append(image);
 
   const body = document.createElement('div');
-  body.className = 'card-body';
+  body.className = 'card-body ct-card-body';
   const eyebrow = document.createElement('p');
-  eyebrow.className = 'eyebrow';
+  eyebrow.className = 'eyebrow ct-eyebrow';
   eyebrow.textContent = text(record.manufacturerName);
 
   const heading = document.createElement('h2');
+  heading.className = 'ct-card-title';
   const headingLink = document.createElement('a');
   headingLink.href = record.url;
   headingLink.textContent = text(record.name);
   heading.append(headingLink);
 
   const meta = document.createElement('p');
+  meta.className = 'ct-meta';
   meta.textContent = `${text(record.typeName)} · ${text(record.statusLabel || record.status)}`;
   const strap = document.createElement('p');
+  strap.className = 'ct-card-text';
   strap.textContent = text(record.description);
 
-  body.append(eyebrow, heading, meta, strap);
+  const more = document.createElement('p');
+  more.className = 'ct-more';
+  const moreLink = document.createElement('a');
+  moreLink.href = record.url;
+  moreLink.append('Read more');
+  const hidden = document.createElement('span');
+  hidden.className = 'ct-visually-hidden';
+  hidden.textContent = ` about ${text(record.name)}`;
+  moreLink.append(hidden);
+  more.append(moreLink);
+  body.append(eyebrow, heading, meta, strap, more);
   article.append(imageLink, body);
   return article;
 }

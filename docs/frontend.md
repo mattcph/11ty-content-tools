@@ -11,7 +11,41 @@ content-tools install --site . --site-url https://www.example.org --dry-run --js
 content-tools install --site . --site-url https://www.example.org --json
 ```
 
-The first line only reports. The result lists `created` files, `changed` files (each with what changed), `kept` files that were already there, and `notes` for what the command leaves to you. It writes `content-tools.config.json`, `tools/editorial/plugin.mjs`, a data file and a list page for each of News, Events and Blog (`--collections news,events` chooses, `--no-landing` skips the list pages, and a site that already has a page for a collection keeps it), and the templates `init-frontend` copies. It makes two edits: it imports the plugin in `eleventy.config.js` and adds it to a `const plugins = [...]` list, and it adds `.content-tools/` to `.gitignore`. An existing file is never replaced, and a second run changes nothing. A config of another shape is not edited: the notes say the two lines to add. Without `--site-url` the config gets `https://example.test` and a note says to set the real address, because the feeds need one.
+The first line only reports. The result lists `created` files, `changed` files (each with what changed), `kept` files that were already there, and `notes` for what the command leaves to you. It writes `content-tools.config.json`, `tools/editorial/plugin.mjs`, a data file and a list page for each of News, Events (with its archive), Blog, Products and Members (`--collections news,events` chooses, `--no-landing` skips the list pages, and a site that already has a page for a collection keeps it; Products and Members also get the choices their forms need), and the page file that holds your layout. The templates and styles are served by the package (see below). It makes two edits: it imports the plugin in `eleventy.config.js` and adds it to a `const plugins = [...]` list, and it adds `.content-tools/` to `.gitignore`. An existing file is never replaced, and a second run changes nothing. A config of another shape is not edited: the notes say the two lines to add. Without `--site-url` the config gets `https://example.test` and a note says to set the real address, because the feeds need one.
+
+## Where the pages sit, and how to restyle them
+
+The tools' pages are drawn inside **your** page layout, so they get your header, footer and fonts with nothing copied. `content-tools install` looks for the layout that prints `{{ content }}` (`src/_includes/layouts/base.njk` first) and writes its name into one file, `src/_includes/content-tools/page.njk`:
+
+```njk
+---
+layout: layouts/base.njk
+---
+<link rel="stylesheet" href="/assets/content-tools/content.css">
+<div class="ct-root">{{ content | safe }}</div>
+<script src="/assets/content-tools/product-zoom.js" defer></script>
+```
+
+That is the container: whatever your layout prints at `{{ content }}` is where the tools land. To use another layout, change that one line. With no layout found, the package's plain page is used and the install says so. The styles and scripts are served from `/assets/content-tools/`; the package adds them to the build itself.
+
+The default stylesheet is neutral and takes its look from the site. It uses your `--accent`, `--text` (or `--ink`), `--muted`, `--line`, `--wash` and `--radius` when your CSS defines them. To restyle the tools only, set any of these, for example in your own CSS:
+
+| Variable | Used for |
+| --- | --- |
+| `--ct-accent` | links, buttons, Read more, current tab |
+| `--ct-ink`, `--ct-muted` | text, dates and captions |
+| `--ct-line`, `--ct-wash`, `--ct-surface` | borders, card background, page background |
+| `--ct-radius`, `--ct-gap` | corners, space between cards |
+
+The defaults leave your headings and links alone, so they keep the site's own type and colours. Cards, tabs and buttons are styled by class, which a site's broad rules (`a`, `h3`) cannot break. To change one, use a variable, or a selector with one more class or element than the default, such as `main .ct-card-title`. All rules sit under `.ct-root`.
+
+## The list and the page
+
+Every tool has the same two views. The list shows a card (image, a small line with the date, level or manufacturer, a title, the short text and **Read more**). The page has the full text, the details and the gallery, and a link back to the list. Card classes: `ct-card`, `ct-card-media`, `ct-card-body`, `ct-eyebrow`, `ct-card-title`, `ct-more`. Products and Members keep `product-card` and `member-card` as well.
+
+**Events** have two pages: `/events/` lists the upcoming events (soonest first) and `/events/archive/` the past ones (latest first). An event is past once its end has passed; with no end it stays upcoming for a day after it starts. A static site shows the split of its last build, so rebuild it daily.
+
+**Members** are grouped by level, and each level sets the card in `src/_data/memberLevels.json`: `showLogo: false` for no logo (observers), `logoSize: "large"` or `"small"`, and `order`. A new install starts with Sustaining and Level A (large), Level B and C (small) and Observer (no logo); edit the labels and the order to suit. A member with a long description or a gallery gets a page, and its card **Read more**.
 
 ## Feed links
 
@@ -21,17 +55,59 @@ The plugin makes a feed for each collection. To tell readers and browsers where 
 {% for feed in contentTools.feeds %}<link rel="alternate" type="application/rss+xml" title="{{ feed.label | escape }}" href="{{ feed.path | escape }}">{% endfor %}
 ```
 
-## Install reusable starting templates
+## Templates and styles come with the package
 
-From the website root:
+A site does not need its own copy of the templates or the stylesheet. The package serves them to the build, and a site that wants to change one copies just that file. The one file `content-tools install` writes is `src/_includes/content-tools/page.njk`, because it holds the site's layout.
+
+This keeps sites current: when the package improves a template, every site that has not copied it gets the improvement on its next build.
+
+### Change a template or the styles: `eject`
 
 ```sh
-content-tools init-frontend --site . --json
+content-tools eject events --site .          # the event page and the events list
+content-tools eject card css --site .        # the card, and content.css
+content-tools eject --all --site .           # everything (init-frontend does the same)
+content-tools eject cards --dry-run --site . # say what would be copied
 ```
 
-This copies templates into `src/_includes/content-tools/` and CSS and browser scripts into `src/assets/content-tools/`. Existing files are kept, so installing again cannot overwrite site customisations. Review updates to the package's `frontend/` directory and merge desired changes into your site-owned copies.
+A name is a tool (`events`, `news`, `blog`, `products`, `members`), a group (`cards`, `parts`, `css`, `scripts`) or a file (`card`, `hero.njk`, `content.css`). The files go to `src/_includes/content-tools/` and `src/assets/content-tools/`. A file the site has is used instead of the package's, and an existing file is never replaced. A change to the colours or spacing seldom needs a copy: set the `--ct-*` variables, or write your own CSS after it.
 
-The templates cover Events, Basic News, Blog and Products. Shared components include cards, publication metadata, topic lists, main images, gallery images, captions, pagination, and empty states. Layouts use semantic HTML and documented `ct-` CSS classes; product enhancement also retains the original catalogue's `product-card` and `product-lightbox` classes.
+Restart a running `eleventy --serve` after copying a file, so it notices.
+
+### Take the package's improvements into the copies: `update`
+
+```sh
+content-tools update --site .                       # report only
+content-tools update --apply --site .               # update the copies you did not change
+content-tools update --apply --write-new --site .   # also save the package's file beside the ones you changed (file.package)
+content-tools update --apply --force --site .       # replace the ones you changed too, keeping yours as file.orig
+```
+
+`eject` records which version of each file it copied (in `src/_includes/content-tools/.package-copies.json`, which is committed with the site). `update` compares that with the copy and the package's file:
+
+| Result | Meaning | What `--apply` does |
+| --- | --- | --- |
+| `current` | The copy is the package's file. | Nothing. |
+| `available` / `updated` | You did not change the copy, and the package has a newer file. | Replaces the copy. |
+| `yours` | You changed the copy, and the package's file is as it was. | Nothing. |
+| `conflicts` | You changed the copy and the package did too, or there is no record of where the copy came from. | Nothing, unless `--write-new` or `--force`. |
+
+`page.njk` is the site's own and is never updated. Files that were never copied are served by the package and are always current.
+
+### Move a site that has its own templates onto the defaults
+
+Tested on a copy of the OCA site (its own header, hero with breadcrumbs, fonts and colours, and its own member templates). What it took:
+
+1. `content-tools install --collections news,events,blog,members` (it detected `layouts/base.njk`, wrote `page.njk`, and registered the package templates in the existing `tools/editorial/plugin.mjs`).
+2. Point each tool's data file and landing page at `content-tools/…` layouts instead of the site's own, then delete the site's old copies of those layouts.
+3. `content-tools eject heading`, then put the site's hero and breadcrumbs in `heading.njk`. Every list and page draws its title through this one small file.
+4. Delete the site's old CSS rules for the same class names (`.member-card`, `.member-logo`). They are the site's own and win over the defaults.
+
+The site's colours, radius and fonts needed no CSS. Products kept the site's own catalogue and templates.
+
+## Copy every template at once
+
+`content-tools init-frontend --site . --json` copies all of them, as `eject --all` does. Sites installed before templates were served by the package already have copies; `update` works for them too, but reports a changed file as a conflict, because there is no record of its version.
 
 ## Register build helpers
 
@@ -103,7 +179,7 @@ Drafts, examples and future publication dates stay out of public pages. Noindex 
 
 ## Style the HTML
 
-The base layout loads `/assets/content-tools/content.css`. Edit the copied stylesheet in your website to match its design. Shared selectors include:
+The base layout loads `/assets/content-tools/content.css`. To change it, set the `--ct-*` variables or write your own CSS, or copy the stylesheet with `content-tools eject css` and edit the copy. Shared selectors include:
 
 | Selector | Purpose |
 | --- | --- |

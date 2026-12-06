@@ -1,75 +1,134 @@
-.ct-site {
-  --ct-ink: #203040;
-  --ct-muted: #526170;
-  --ct-accent: #075e77;
-  --ct-line: #cbd5df;
-  margin: 0;
-  color: var(--ct-ink);
-  background: #fff;
-  font: 1rem/1.65 system-ui, sans-serif;
+/*
+  11ty content tools: default public styles.
+
+  Neutral on purpose. Colours, radius and fonts come from the site when it has them:
+    1. set a --ct-* variable (below) to restyle the tools only,
+    2. or do nothing: --accent, --text/--ink, --muted, --line, --wash and --radius of the site are used when it defines them.
+  Headings and links are the site's own: nothing here restyles a bare h1, h2 or a. Cards, buttons and tabs are styled by class, so a site's
+  broad element rules cannot break them. To change a rule, use a selector with one more class or element than it (.ct-root .ct-card, main .ct-card), or a variable.
+  Everything sits under .ct-root (the wrapper the templates draw), so nothing reaches the rest of the page.
+
+    --ct-accent   links, buttons, "Read more"       --ct-ink    text
+    --ct-muted    dates and captions                --ct-line   borders
+    --ct-wash     card and panel background         --ct-radius corners
+    --ct-surface  page background behind cards      --ct-gap    space between cards
+*/
+.ct-root {
+  --_accent: var(--ct-accent, var(--accent, #075e77));
+  --_ink: var(--ct-ink, var(--text, var(--ink, #203040)));
+  --_muted: var(--ct-muted, var(--muted, #526170));
+  --_line: var(--ct-line, var(--line, #cbd5df));
+  --_wash: var(--ct-wash, var(--wash, #f6f8fa));
+  --_surface: var(--ct-surface, var(--paper, var(--page, #fff)));
+  --_radius: var(--ct-radius, var(--radius, .5rem));
+  --_gap: var(--ct-gap, 1.25rem);
+  box-sizing: border-box;
+  padding-block: 1rem 3rem;
+  color: var(--_ink);
+  overflow-wrap: anywhere;
 }
-.ct-site *, .ct-site *::before, .ct-site *::after { box-sizing: border-box; }
-.ct-shell { max-width: 70rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
-.ct-entry { max-width: 48rem; margin-inline: auto; overflow-wrap: anywhere; }
-.ct-site h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.15; }
-.ct-site h2 { line-height: 1.3; }
-.ct-site a { color: var(--ct-accent); text-underline-offset: .18em; }
-.ct-site a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.ct-root *, .ct-root *::before, .ct-root *::after { box-sizing: inherit; }
+.ct-root a:focus-visible, .ct-root button:focus-visible { outline: 3px solid var(--_accent); outline-offset: 3px; }
+.ct-root img { max-width: 100%; height: auto; }
+.ct-root [hidden] { display: none !important; }
+.ct-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Standalone page (the package's own base layout): a site with its own layout never has these. */
+.ct-site { margin: 0; background: #fff; font: 1rem/1.65 system-ui, sans-serif; }
+.ct-site a { color: #075e77; }
+.ct-site h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: 1.15; margin: 0 0 .75rem; }
+.ct-site > main { max-width: 70rem; margin-inline: auto; padding-inline: 1rem; }
+.ct-nav, .ct-pagination { display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem 0; }
+.ct-nav { max-width: 70rem; margin: auto; padding-inline: 1rem; }
+
+/* Shared pieces */
 .ct-intro { font-size: 1.2rem; }
-.ct-meta, .ct-site figcaption { color: var(--ct-muted); font-size: .95rem; }
-.ct-notice { padding: .5rem .75rem; background: #fff3cc; color: #543c00; }
-.ct-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .5rem 1rem; }
+.ct-meta, .ct-root figcaption { color: var(--_muted); font-size: .95rem; margin: .25rem 0; }
+.ct-notice { display: inline-block; padding: .35rem .6rem; background: #fff3cc; color: #543c00; border-radius: calc(var(--_radius) / 2); font-size: .9rem; }
+.ct-more a, .ct-card-body a.member-more, .ct-back a, .member-card .card-body > p a { color: var(--_accent); }
+.ct-button { display: inline-block; color: var(--_accent); padding: .7rem 1.1rem; border: 2px solid var(--_accent); border-radius: var(--_radius); font-weight: 700; text-decoration: none; }
+.ct-button:hover { background: var(--_accent); color: var(--_surface); }
+.ct-back { margin-top: 2.5rem; }
+.ct-subnav { display: flex; gap: .5rem; margin: 0 0 1.5rem; padding: 0; }
+.ct-subnav a { color: var(--_accent); padding: .45rem 1rem; border: 1px solid var(--_line); border-radius: 999px; text-decoration: none; }
+.ct-subnav a[aria-current="page"] { background: var(--_accent); border-color: var(--_accent); color: var(--_surface); font-weight: 700; }
+.ct-empty { color: var(--_muted); }
+
+/* Detail pages */
+.ct-entry { max-width: 48rem; margin-inline: auto; }
+.ct-entry figure { margin: 0; }
+.ct-entry img { display: block; }
+.ct-entry .ct-hero { margin-block: 2rem; }
+.ct-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .5rem 1.25rem; padding: 1rem 1.25rem; background: var(--_wash); border: 1px solid var(--_line); border-radius: var(--_radius); }
 .ct-details dt { font-weight: 700; }
 .ct-details dd { margin: 0; }
-.ct-button { display: inline-block; padding: .7rem 1rem; border: 2px solid currentColor; border-radius: .3rem; font-weight: 700; }
-.ct-entry figure { margin: 0; }
-.ct-entry img { display: block; max-width: 100%; height: auto; }
-.ct-entry .ct-hero { margin-block: 2rem; }
-.ct-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
-.ct-gallery:empty { display: none; }
-.ct-gallery img { width: 100%; }
-.ct-site figcaption { margin-top: .5rem; }
 .ct-prose { margin-block: 2rem; }
 .ct-prose h2, .ct-prose h3 { margin-top: 2em; }
 .ct-prose li + li { margin-top: .4em; }
-.ct-prose blockquote { margin-inline: 0; padding-left: 1rem; border-left: 4px solid var(--ct-line); }
-.ct-prose pre { max-width: 100%; overflow-x: auto; padding: 1rem; background: #f2f5f8; }
+.ct-prose blockquote { margin-inline: 0; padding-left: 1rem; border-left: 4px solid var(--_line); }
+.ct-prose pre { max-width: 100%; overflow-x: auto; padding: 1rem; background: var(--_wash); }
 .ct-prose code { font-size: .9em; }
 .ct-prose table { display: block; max-width: 100%; overflow-x: auto; }
-.ct-author, .ct-related { border-top: 1px solid var(--ct-line); margin-top: 2rem; padding-top: 1rem; }
+.ct-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.ct-gallery:empty { display: none; }
+.ct-gallery img { width: 100%; border-radius: calc(var(--_radius) / 2); }
+.ct-gallery figcaption { margin-top: .5rem; }
+.ct-author, .ct-related { border-top: 1px solid var(--_line); margin-top: 2rem; padding-top: 1rem; }
 .ct-related { max-width: 48rem; margin-inline: auto; }
-.ct-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem; padding: 0; list-style: none; }
-.ct-card { min-width: 0; padding: 1.25rem; border: 1px solid var(--ct-line); border-radius: .5rem; overflow-wrap: anywhere; }
-.ct-card h2 { margin-top: 0; }
+
+/* Listings: one card for every tool. The image shows whole (contain) for logos and products, and fills (cover) for photographs. */
+.ct-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--_gap); padding: 0; margin: 0 0 1.5rem; list-style: none; }
+.ct-cards > li { min-width: 0; display: flex; }
+.ct-card, .product-card { display: flex; flex-direction: column; flex: 1; min-width: 0; background: var(--_wash); border: 1px solid var(--_line); border-radius: var(--_radius); overflow: hidden; }
+.ct-card-media, .product-card-image { display: block; aspect-ratio: 16 / 10; background: var(--_surface); border-bottom: 1px solid var(--_line); overflow: hidden; }
+.ct-card-media img, .product-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ct-card-media-contain, .product-card-image { aspect-ratio: 4 / 3; padding: 1rem; }
+.ct-card-media-contain img, .product-card-image img { object-fit: contain; }
+.ct-card-body, .card-body { display: flex; flex-direction: column; flex: 1; gap: .4rem; padding: 1.1rem 1.25rem 1.25rem; }
+.ct-card-body > *, .card-body > * { margin: 0; }
+.ct-eyebrow, .card-body .eyebrow { color: var(--_muted); font-size: .85rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+.ct-card-title, .card-body h2, .card-body h3 { font-size: 1.3rem; line-height: 1.3; }
+.ct-card-title a, .card-body h2 a { color: inherit; text-decoration: none; }
+.ct-card-title a:hover, .card-body h2 a:hover { text-decoration: underline; }
+.ct-more { margin-top: auto; padding-top: .5rem; font-weight: 700; }
+.ct-more a { text-underline-offset: .18em; }
+.ct-more a::after { content: " \2192"; }
+.ct-card .ct-topics, .ct-card .ct-meta { margin: 0; }
+
+.ct-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-bottom: 1rem; }
+.ct-filters label { display: grid; gap: .3rem; }
+.ct-filters input, .ct-filters select, .ct-filters button { font: inherit; max-width: 100%; padding: .5rem; }
+
+/* Members: a group for each level. The level decides the card (logoSize large or small, showLogo false for none). */
+.member-group { margin-block: 2.25rem; }
+.member-group > h2 { margin: 0 0 1rem; padding-bottom: .4rem; border-bottom: 2px solid var(--_line); }
+.member-grid { display: grid; gap: var(--_gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.member-grid-large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.member-grid-small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+.member-grid-none { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.member-card { display: flex; flex-direction: column; background: var(--_wash); border: 1px solid var(--_line); border-radius: var(--_radius); overflow: hidden; }
+.member-logo { display: grid; place-items: center; background: var(--_surface); border-bottom: 1px solid var(--_line); padding: 1rem; }
+.member-logo img { display: block; max-width: 100%; height: auto; object-fit: contain; }
+.member-card-large .member-logo { min-height: 9.5rem; }
+.member-card-large .member-logo img { max-height: 7.5rem; }
+.member-card-small .member-logo { min-height: 6rem; padding: .75rem; }
+.member-card-small .member-logo img { max-height: 3.75rem; }
+.member-card-small .card-body h3 { font-size: 1.05rem; }
+.member-card-text-only .card-body { padding-block: 1rem; }
+.member-card-text-only .card-body h3 { font-size: 1rem; }
+.member-card .card-body h3 { font-size: 1.15rem; margin: 0; }
+.member-logo-page { background: none; border: 0; padding: 0; place-items: start; }
+.member-logo-page img { max-height: 10rem; margin-block-end: 1rem; }
+
+/* Product image zoom */
+.product-lightbox { border: 0; padding: 1rem; max-width: 95vw; max-height: 95vh; }
+.product-lightbox::backdrop { background: #000b; }
+.product-lightbox-stage { position: relative; }
+.product-lightbox img { display: block; max-width: 85vw; max-height: 80vh; object-fit: contain; }
+.product-lightbox-dismiss { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; background: white; border: 2px solid #203040; cursor: pointer; }
+.product-lightbox-dismiss::before { content: '\00d7'; font-size: 2rem; }
+
 @media (max-width: 32rem) {
   .ct-details { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
   .ct-details dd { margin-bottom: .75rem; }
 }
-
-[hidden] { display: none !important; }
-.ct-nav, .ct-pagination { display:flex; flex-wrap:wrap; gap:1rem; padding:1rem; }
-.ct-nav { max-width:70rem; margin:auto; }
-.ct-cards img { max-width:100%; height:auto; }
-.ct-filters { display:flex; flex-wrap:wrap; align-items:end; gap:1rem; }
-.ct-filters label { display:grid; gap:.3rem; }
-.ct-filters input, .ct-filters select, .ct-filters button { font:inherit; max-width:100%; padding:.5rem; }
-.product-card { border:1px solid var(--ct-line); border-radius:.5rem; overflow:hidden; min-width:0; }
-.product-card-image { display:block; padding:1rem; }
-.product-card-image img { display:block; width:100%; height:12rem; object-fit:contain; }
-.card-body { padding:1rem; overflow-wrap:anywhere; }
-.product-lightbox { border:0; padding:1rem; max-width:95vw; max-height:95vh; }
-.product-lightbox::backdrop { background:#000b; }
-.product-lightbox-stage { position:relative; }
-.product-lightbox img { display:block; max-width:85vw; max-height:80vh; object-fit:contain; }
-.product-lightbox-dismiss { position:absolute; top:0; right:0; min-width:44px; min-height:44px; background:white; border:2px solid #203040; cursor:pointer; }
-.product-lightbox-dismiss::before { content:'×'; font-size:2rem; }
-
-/* Members: a card for each member in a group for each level. The logo size is the level's (logoSize), so a site can set its own sizes. */
-.member-group { margin-block: 2rem; }
-.member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
-.member-card { border: 1px solid #0003; border-radius: .5rem; padding: 1rem; display: grid; gap: .75rem; align-content: start; }
-.member-logo img { display: block; max-width: 100%; height: auto; object-fit: contain; }
-.member-card-large .member-logo img { max-height: 8rem; }
-.member-card-small .member-logo img { max-height: 4.5rem; }
-.member-logo-page img { max-height: 10rem; margin-block-end: 1rem; }
-.ct-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

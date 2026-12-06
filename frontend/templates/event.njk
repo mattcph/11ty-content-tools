@@ -1,10 +1,10 @@
 ---
-layout: content-tools/base.njk
+layout: content-tools/page.njk
 ---
 <article class="ct-entry ct-event">
   <header>
     {% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}
-    <h1>{{ title | escape }}</h1>
+    {% include 'content-tools/heading.njk' %}
     <p class="ct-intro">{{ (introduction or description) | escape }}</p>
   </header>
   <dl class="ct-details">
@@ -18,3 +18,4 @@ layout: content-tools/base.njk
   <div class="ct-prose">{{ content | safe }}</div>
   {% include 'content-tools/gallery.njk' %}
 </article>
+{% set ctKey = 'events' %}{% include 'content-tools/back.njk' %}

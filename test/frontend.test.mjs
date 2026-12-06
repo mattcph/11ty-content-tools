@@ -10,7 +10,7 @@ import {installFrontend} from '../src/frontend.mjs';
 
 test('public frontend emits independent pages, paginated lists, full HTML product cards and a scoped catalogue',async t=>{
  const {root,settings}=await fixture(t,{editorial:true,products:true});
- const installed=await installFrontend(root);assert.equal(installed.created.length,0);assert.ok(installed.kept.length>0);
+ await installFrontend(root);const installed=await installFrontend(root);assert.equal(installed.created.length,0);assert.ok(installed.kept.length>0);
  const base=await readFile(join(root,'src/_includes/content-tools/base.njk'),'utf8');await installFrontend(root);assert.equal(await readFile(join(root,'src/_includes/content-tools/base.njk'),'utf8'),base);
  await saveRecord(settings,payload());
  for(const type of ['news','blog']){

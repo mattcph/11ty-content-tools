@@ -1,0 +1,4 @@
+{#- Sets ctPicture (the entry's main image, as the gallery stores it) and, for a record with only the older image fields, ctSrc and ctAlt. -#}
+{% set ctPicture = null %}{% for candidate in item.data.images %}{% if candidate.id == item.data.heroImage %}{% set ctPicture = candidate %}{% endif %}{% endfor %}
+{% set ctSrc = (ctPicture.card or ctPicture.src) if ctPicture else (item.data.cardImage or item.data.image) %}
+{% set ctAlt = ctPicture.alt if ctPicture else item.data.imageAlt %}

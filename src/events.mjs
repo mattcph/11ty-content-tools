@@ -16,3 +16,14 @@ export function normalizeEvent(raw, body, settings, choices = {}) {
   if (data.ends && Date.parse(data.ends) < Date.parse(data.starts)) throw new InputError('The end must be at or after the start.');
   return data;
 }
+
+// The events of a listing page, as of the build. An event is over once its end has passed; one with no end stays upcoming for a day after it starts.
+// Upcoming events run soonest first, the archive most recent first. A static site shows the split of its last build, so rebuild it on a schedule.
+const DAY = 86_400_000;
+export function eventsView(items, view = 'upcoming', now = Date.now()) {
+  const ends = item => { const end = Date.parse(item.data.ends), start = Date.parse(item.data.starts); return Number.isFinite(end) ? end : start + DAY; };
+  const start = item => Date.parse(item.data.starts) || 0;
+  return view === 'archive'
+    ? (items || []).filter(item => ends(item) < now).sort((a, b) => start(b) - start(a))
+    : (items || []).filter(item => !(ends(item) < now)).sort((a, b) => start(a) - start(b));
+}
