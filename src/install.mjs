@@ -172,12 +172,27 @@ export function addPluginToConfig(text) {
   const declarations = program.body.filter(node => node.type === 'VariableDeclaration' && ['const', 'let'].includes(node.kind))
     .flatMap(node => node.declarations).filter(node => node.id.type === 'Identifier' && node.id.name === 'plugins');
   const list = declarations.length === 1 ? declarations[0].init : null;
-  if (list?.type !== 'ArrayExpression' || list.elements.some(node => node === null) || !imports.length || /\beditorial\b/.test(text)) return { text, done: 'manual' };
-  const last = list.elements.at(-1);
-  const insertions = [
-    { at: last?.end ?? list.start + 1, text: `${last ? ', ' : ''}editorial` },
-    { at: imports.at(-1).end, text: `\nimport editorial from './${pluginPath}';` }
-  ];
+  if (!imports.length || /\beditorial\b/.test(text)) return { text, done: 'manual' };
+  let insertions;
+  if (list?.type === 'ArrayExpression') {
+    if (list.elements.some(node => node === null)) return { text, done: 'manual' };
+    const last = list.elements.at(-1);
+    insertions = [{ at: last?.end ?? list.start + 1, text: `${last ? ', ' : ''}editorial` }];
+  } else {
+    // A site on the SCMS engine has no plugin list of its own: its config is `export default scms()`, or `scms({ ... })`, and the plugins are an option of that call.
+    const call = program.body.find(node => node.type === 'ExportDefaultDeclaration' && node.declaration.type === 'CallExpression' && node.declaration.callee.type === 'Identifier' && node.declaration.callee.name === 'scms')?.declaration;
+    if (!call || call.arguments.length > 1) return { text, done: 'manual' };
+    const [options] = call.arguments;
+    if (!options) insertions = [{ at: call.end - 1, text: '{ plugins: [editorial] }' }];
+    else if (options.type !== 'ObjectExpression' || options.properties.some(node => node.type !== 'Property' || node.computed)) return { text, done: 'manual' };
+    else {
+      const plugins = options.properties.find(node => (node.key.name ?? node.key.value) === 'plugins');
+      if (!plugins) insertions = [{ at: options.start + 1, text: ` plugins: [editorial]${options.properties.length ? ',' : ' '}` }];
+      else if (plugins.value.type !== 'ArrayExpression' || plugins.value.elements.some(node => node === null)) return { text, done: 'manual' };
+      else { const last = plugins.value.elements.at(-1); insertions = [{ at: last?.end ?? plugins.value.start + 1, text: `${last ? ', ' : ''}editorial` }]; }
+    }
+  }
+  insertions.push({ at: imports.at(-1).end, text: `\nimport editorial from './${pluginPath}';` });
   const edited = insertions.sort((left, right) => right.at - left.at).reduce((code, insert) => code.slice(0, insert.at) + insert.text + code.slice(insert.at), text);
   return { text: edited, done: 'edited' };
 }

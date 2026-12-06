@@ -250,3 +250,18 @@ test('a collection the site already makes is left out, with the file said, and a
   assert.deepEqual(only.created, []);
   assert.equal(only.notes.length, 1);
 });
+
+test('a site on the SCMS engine gets the plugin as an option of scms(), whatever options it has, and once', () => {
+  const edit = body => addPluginToConfig(`import { scms } from '11ty-scms-engine';\n${body}\n`);
+  assert.equal(edit('export default scms();').text.includes('export default scms({ plugins: [editorial] });'), true);
+  assert.match(edit('export default scms({});').text, /export default scms\(\{ plugins: \[editorial\] \}\);/);
+  assert.match(edit("export default scms({ theme: 'x' });").text, /scms\(\{ plugins: \[editorial\], theme: 'x' \}\)/);
+  assert.match(edit('export default scms({ plugins: [a, b] });').text, /plugins: \[a, b, editorial\]/);
+  assert.match(edit('export default scms({ plugins: [] });').text, /plugins: \[editorial\]/);
+  for (const text of [edit('export default scms({ plugins: [a, b] });').text, edit('export default scms();').text]) {
+    assert.match(text, /^import editorial from '\.\/tools\/editorial\/plugin\.mjs';$/m);
+    assert.deepEqual(addPluginToConfig(text), { text, done: 'kept' });
+    assert.doesNotThrow(() => parse(text, { ecmaVersion: 'latest', sourceType: 'module' }));
+  }
+  for (const body of ['export default scms(options);', 'export default scms(a, b);', 'export default other();']) assert.equal(edit(body).done, 'manual', body);
+});
