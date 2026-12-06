@@ -1,5 +1,5 @@
 import { mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { parse } from 'acorn';
 import { loadConfig } from './core/config.mjs';
 import { exists, InputError, sitePath } from './core/files.mjs';
@@ -182,11 +182,47 @@ export function addPluginToConfig(text) {
   return { text: edited, done: 'edited' };
 }
 
-export async function installSite(site, { collections = defaultCollections, landing = true, dryRun = false, siteUrl = '' } = {}) {
+// The first file of the site's own code (its path from the site's folder) that makes a collection called `name`, if there is one. Two collections with
+// one name stop Eleventy at its start. What is not the site's own code (its packages, its output, the editor's config, hidden folders) is not looked at.
+const leftOut = new Set(['node_modules', 'dist', '_site', 'editor']);
+export async function ownCollectionFile(root, name) {
+  const pattern = new RegExp(`addCollection\\(\\s*['"\`]${name}['"\`]`);
+  let read = 0;
+  async function walk(folder, depth) {
+    if (depth > 6) return null;
+    let entries;
+    try { entries = (await readdir(folder, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name)); } catch { return null; }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name.startsWith('.') || leftOut.has(entry.name)) continue;
+        const found = await walk(path, depth + 1);
+        if (found) return found;
+      } else if (entry.isFile() && /\.(m?js|cjs)$/.test(entry.name)) {
+        if (++read > 2000) return null;
+        const text = await readFile(path, 'utf8').catch(() => '');
+        if (text.length < 1 << 20 && pattern.test(text.split('\n').filter(line => !/^\s*\/\//.test(line)).join('\n'))) return path.slice(root.length + 1).split(sep).join('/');
+      }
+    }
+    return null;
+  }
+  return walk(root, 0);
+}
+
+export async function installSite(site, { collections: asked = defaultCollections, landing = true, dryRun = false, siteUrl = '' } = {}) {
+  let collections = asked;
   for (const key of collections) if (!kinds[key]) throw new InputError(`Choose news, events, blog, products or members. ${key} is not set up by this command.`);
   if (siteUrl && !/^https?:\/\/[^/@\s]+(\/.*)?$/.test(siteUrl)) throw new InputError('The site address must start with http:// or https://.');
   const root = await realpath(site);
   const plan = { dryRun, layout: null, created: [], changed: [], kept: [], notes: [], advice: [] };
+  // A tool whose collection the site already makes is left out, and the note says which file has it.
+  const clashes = (await Promise.all(collections.map(async key => [key, await ownCollectionFile(root, key)]))).filter(([, file]) => file);
+  if (clashes.length) {
+    collections = collections.filter(key => !clashes.some(([name]) => name === key));
+    for (const [key, file] of clashes) plan.notes.push(`${key[0].toUpperCase()}${key.slice(1)} was not set up: ${file} already makes a collection called ${key}, and two collections with one name stop the site from starting. Take that out of ${file} first, or leave ${key[0].toUpperCase()}${key.slice(1)} out.`);
+    if (!collections.length) return plan;
+  }
   const add = async (path, text) => {
     const file = await sitePath(root, path);
     if (await exists(file)) { plan.kept.push(path); return false; }

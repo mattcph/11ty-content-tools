@@ -235,3 +235,18 @@ test('a plugin file from before the package served its templates gets the fronte
   assert.equal(addFrontendToPlugin(done.text).text, done.text);
   assert.deepEqual(addFrontendToPlugin('export default () => {};\n'), { text: 'export default () => {};\n', done: 'manual' });
 });
+
+test('a collection the site already makes is left out, with the file said, and a comment about it does not count', async t => {
+  const root = await site(t, {
+    'tools/catalogue/plugin.mjs': "export default function (config) {\n  config.addCollection('products', () => []);\n}\n",
+    'tools/notes.mjs': "// config.addCollection('members', () => []);\n"
+  });
+  const plan = await installSite(root, { siteUrl: 'https://shop.example.net' });
+  assert.ok(!existsSync(join(root, 'src/products/products.11tydata.js')), 'Products is not set up');
+  assert.ok(existsSync(join(root, 'src/members/members.11tydata.js')), 'a commented line is not a collection');
+  assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /\['news', 'events', 'blog', 'members'\]/);
+  assert.ok(plan.notes.some(note => /^Products was not set up: tools\/catalogue\/plugin\.mjs already makes a collection called products/.test(note)));
+  const only = await installSite(await site(t, { 'tools/c.mjs': "config.addCollection(\"products\", f);\n" }), { collections: ['products'], siteUrl: 'https://shop.example.net' });
+  assert.deepEqual(only.created, []);
+  assert.equal(only.notes.length, 1);
+});
