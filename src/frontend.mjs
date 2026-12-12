@@ -142,12 +142,18 @@ export function productCatalog(items, lookups) {
       description: p.shortDescription, url, cardImage: p.cardImage || hero?.card || p.image, cardImageAlt: p.imageAlt || hero?.alt || '' };
   });
 }
-// Does the site already have a page of its own for the events archive? Then the package does not add one at the same address.
-function hasOwnArchive(root, source) {
+// Listing pages are excluded from collections.all. Check the same page markers
+// used by the installer and Sitemap, including pages a site supplies itself.
+function hasEventPage({ root, source, landingUrl, urlPrefix }, view) {
+  const url = (landingUrl || urlPrefix) + (view === 'archive' ? 'archive/' : '');
   let names;
   try { names = readdirSync(join(root, source), { recursive: true }); } catch { return false; }
   for (const name of names.filter(item => /\.(njk|md|html)$/.test(item) && !item.split('/').includes('node_modules')).slice(0, 5000)) {
-    try { if (/^eventsView:\s*['"]?archive['"]?\s*$/m.test(readFileSync(join(root, source, name), 'utf8'))) return true; } catch { /* unreadable: not a page */ }
+    try {
+      const text = readFileSync(join(root, source, name), 'utf8');
+      if (/^eventsView:\s*['"]?(\w+)['"]?\s*$/m.exec(text)?.[1] === view ||
+        /^permalink:\s*['"]?([^'"\s]+)['"]?\s*$/m.exec(text)?.[1] === url) return true;
+    } catch { /* unreadable: not a page */ }
   }
   return false;
 }
@@ -157,9 +163,14 @@ export function frontendPlugin(config, { settings } = {}) {
   servePackage(config, types[0]);
   // The archive of past events is a page of the package, at the Events page's address and archive/. A site that wrote its own archive page keeps it.
   const events = types.find(type => type.collection === 'events');
-  if (events && !hasOwnArchive(events.root, events.source)) config.addTemplate('content-tools/events-archive.njk', ' ', {
+  if (events && !hasEventPage(events, 'archive')) config.addTemplate('content-tools/events-archive.njk', ' ', {
     layout: 'content-tools/events-listing.njk', title: `${events.label} archive`, description: `Past ${events.label.toLowerCase()}.`, eventsView: 'archive', contentType: 'listing', eleventyExcludeFromCollections: true,
-    eleventyImport: { collections: ['events'] }, eleventyComputed: { permalink: () => `${events.landingUrl || events.urlPrefix}archive/` }
+    eleventyImport: { collections: ['events'] },
+    eleventyComputed: {
+      permalink: () => `${events.landingUrl || events.urlPrefix}archive/`,
+      // SCMS installs with --no-landing. The Events page can be added later.
+      hideUpcomingLink: () => !hasEventPage(events, 'upcoming')
+    }
   });
   if (products) config.addTemplate('content-tools/catalog.11ty.js', ({ collections }) => JSON.stringify(productCatalog(collections.products || [], products.lookups)), {
     permalink: `${products.urlPrefix}catalog.json`, layout: false, eleventyExcludeFromCollections: true, eleventyImport: { collections: ['products'] }

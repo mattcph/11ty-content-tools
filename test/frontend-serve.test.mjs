@@ -20,7 +20,7 @@ export default function (eleventyConfig) {
   return { dir: { input: 'src', output: 'dist' }, templateFormats: ['md', 'njk', '11ty.js'], markdownTemplateEngine: false };
 }
 `;
-async function site(t) {
+async function site(t, { landing = true } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'content-tools-serve-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'node_modules/@11ty'), { recursive: true });
@@ -32,7 +32,7 @@ async function site(t) {
   await mkdir(join(root, 'tools'), { recursive: true });
   await writeFile(join(root, 'tools/filters.mjs'), 'export default () => {};\n');
   await writeFile(join(root, 'src/_includes/layouts/base.njk'), '<html><body><header>SITE HEADER</header>{{ content | safe }}</body></html>\n');
-  await installSite(root, { collections: ['news', 'events'], siteUrl: 'https://demo.example.org' });
+  await installSite(root, { collections: ['news', 'events'], siteUrl: 'https://demo.example.org', landing });
   await saveRecord(await loadConfig(root, 'news'), { data: { title: 'Hello', slug: 'hello', date: '2026-01-01T10:00', timezone: 'Europe/Copenhagen', draft: false, introduction: 'A first item.' }, body: 'Body text.', images: [] });
   return root;
 }
@@ -172,6 +172,16 @@ test('a card shows its entry\'s main image, and a card without one has no empty 
   const card = title => list.match(new RegExp(`<article class="ct-card[^>]*>(?:(?!</article>).)*>${title}</a></h2>(?:(?!</article>).)*</article>`, 's'))?.[0] ?? '';
   assert.match(card('With picture'), /<a class="ct-card-media"[^>]*><img src="[^"]+-card\.webp"/);
   assert.doesNotMatch(card('Hello'), /ct-card-media/);
+});
+
+test('an install without landing pages only links back from the archive once Events exists', async t => {
+  const root = await site(t, { landing: false });
+  const archive = () => readFile(join(root, 'dist/events/archive/index.html'), 'utf8');
+  build(root);
+  assert.doesNotMatch(await archive(), /href="\/events\/"/);
+  await installSite(root, { collections: ['events'], siteUrl: 'https://demo.example.org' });
+  build(root);
+  assert.match(await archive(), /href="\/events\/">Upcoming/);
 });
 
 test('the events archive is made by the package, follows the Events page, and gives way to a page the site wrote itself', async t => {

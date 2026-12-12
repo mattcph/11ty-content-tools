@@ -3,5 +3,5 @@ layout: content-tools/page.njk
 ---
 {% set ctBase = '' %}{% for section in contentTools.sections %}{% if section.key == 'events' %}{% set ctBase = section.path %}{% endif %}{% endfor %}
 {% include 'content-tools/heading.njk' %}
-<nav class="ct-subnav" aria-label="Events"><a href="{{ ctBase | escape }}"{% if eventsView != 'archive' %} aria-current="page"{% endif %}>Upcoming</a><a href="{{ ctBase | escape }}archive/"{% if eventsView == 'archive' %} aria-current="page"{% endif %}>Archive</a></nav>
+{% if not hideUpcomingLink %}<nav class="ct-subnav" aria-label="Events"><a href="{{ ctBase | escape }}"{% if eventsView != 'archive' %} aria-current="page"{% endif %}>Upcoming</a><a href="{{ ctBase | escape }}archive/"{% if eventsView == 'archive' %} aria-current="page"{% endif %}>Archive</a></nav>{% endif %}
 <div class="ct-cards">{% for item in collections.events | contentToolsEventsView(eventsView) %}{% include 'content-tools/card.njk' %}{% else %}<p class="ct-empty">{% if eventsView == 'archive' %}No past events.{% else %}No upcoming events.{% endif %}</p>{% endfor %}</div>
