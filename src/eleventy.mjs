@@ -26,11 +26,24 @@ export function publicEntries(items, { baseUrl, now = Date.now(), preview = fals
   }
   return [...entries.values()].sort((a, b) => a.url.localeCompare(b.url));
 }
+const sitemapLine = item => `  <url><loc>${xml(item.url)}</loc>${item.lastmod ? `<lastmod>${xml(item.lastmod)}</lastmod>` : ''}</url>`;
 export function sitemapXml(entries) {
   if (entries.length > 50_000) throw new Error('This sitemap needs an index: it exceeds 50,000 URLs.');
-  const result = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(item => `  <url><loc>${xml(item.url)}</loc>${item.lastmod ? `<lastmod>${xml(item.lastmod)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`;
+  const result = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(sitemapLine).join('\n')}\n</urlset>\n`;
   if (Buffer.byteLength(result) > 50 * 1024 * 1024) throw new Error('This sitemap needs an index: it exceeds 50 MB.');
   return result;
+}
+// A sitemap the site makes itself, with the entries it does not list put in. The site's own lines stay as they are. A sitemap with no address in it is a site that
+// publishes none (a staging build, say), and gets none. Not a sitemap at all (no closing urlset) is returned unchanged.
+const unxml = value => value.replace(/&(lt|gt|quot|apos|amp);/g, (_, name) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[name]));
+export function mergeSitemap(content, entries) {
+  const at = content.lastIndexOf('</urlset>');
+  if (at < 0) return content;
+  const listed = new Set([...content.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(match => unxml(match[1])));
+  if (!listed.size) return content;
+  const missing = entries.filter(item => !listed.has(item.url));
+  if (!missing.length) return content;
+  return `${content.slice(0, at)}${/\n\s*$/.test(content.slice(0, at)) ? '' : '\n'}${missing.map(sitemapLine).join('\n')}\n${content.slice(at)}`;
 }
 // What a page says about an entry (a site's layout puts it in the page's description, and a build can require one). The entry's own description wins; then
 // the short description (products and members) or the introduction; then something made from what the entry has, so no page is left without one.
@@ -138,8 +151,12 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
   }
   if (sitemap && !state.sitemap) {
     state.sitemap = true;
-    config.addCollection('contentToolsSitemap', api => publicEntries(api.getAll(), { baseUrl: state.settings[0].siteUrl, preview, now: state.now() }));
-    config.addTemplate('content-tools/sitemap.11ty.js', ({ collections }) => sitemapXml(collections.contentToolsSitemap), { permalink: '/sitemap.xml', layout: false, eleventyExcludeFromCollections: true, eleventyImport: { collections: ['contentToolsSitemap'] } });
+    config.addCollection('contentToolsSitemap', api => (state.sitemapEntries = publicEntries(api.getAll(), { baseUrl: state.settings[0].siteUrl, preview, now: state.now() })));
+    // `sitemap: 'merge'` is for a site that makes /sitemap.xml itself: its file is not changed, and the entries of these tools that it does not list are added to what it builds.
+    if (sitemap === 'merge') config.addTransform('contentToolsSitemapMerge', function (content) {
+      return this.page?.url === '/sitemap.xml' ? mergeSitemap(content, state.sitemapEntries || []) : content;
+    });
+    else config.addTemplate('content-tools/sitemap.11ty.js', ({ collections }) => sitemapXml(collections.contentToolsSitemap), { permalink: '/sitemap.xml', layout: false, eleventyExcludeFromCollections: true, eleventyImport: { collections: ['contentToolsSitemap'] } });
   }
 }
 export const eventsPlugin = (config, options) => contentPlugin(config, options);

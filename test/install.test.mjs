@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { repo } from './helpers.mjs';
 import { loadConfig } from '../src/core/config.mjs';
 import { saveRecord } from '../src/core/records.mjs';
-import { installSite, addPluginToConfig, addFrontendToPlugin } from '../src/install.mjs';
+import { installSite, addPluginToConfig, addFrontendToPlugin, addFeedLinksToLayout, addSitemapMergeToPlugin, feedLinksSnippet } from '../src/install.mjs';
 import { parse } from 'acorn';
 
 const siteConfig = `import filters from './tools/filters.mjs';
@@ -107,7 +107,7 @@ test('files that are already there are kept, a site with its own landing page an
   assert.ok(!plan.created.includes('src/news/index.njk'), 'its own landing page is used');
   assert.ok(plan.created.includes('src/events/index.njk'));
   assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /sitemap: false/);
-  assert.ok(plan.advice.some(note => /^src\/sitemap\.11ty\.js does not list your News, Events and Blog pages/.test(note)));
+  assert.ok(plan.advice.some(note => /^src\/sitemap\.11ty\.js does not use publicEntries or sitemapXml/.test(note)));
   assert.ok(!plan.advice.some(note => /use the plain templates/.test(note)), 'the plain templates are drawn inside the site layout, so there is nothing to change');
   assert.equal(plan.layout, 'src/_includes/layouts/base.njk');
   assert.match(await readFile(join(root, 'src/_includes/content-tools/page.njk'), 'utf8'), /^---\nlayout: layouts\/base\.njk\n---\n<link rel="stylesheet" href="\/assets\/content-tools\/content\.css">/);
@@ -264,4 +264,77 @@ test('a site on the SCMS engine gets the plugin as an option of scms(), whatever
     assert.doesNotThrow(() => parse(text, { ecmaVersion: 'latest', sourceType: 'module' }));
   }
   for (const body of ['export default scms(options);', 'export default scms(a, b);', 'export default other();']) assert.equal(edit(body).done, 'manual', body);
+});
+
+const layoutFile = '<!doctype html>\n<html>\n<head>\n  <title>Site</title>\n</head>\n<body>{{ content | safe }}</body>\n</html>\n';
+
+test('the feed links go on a line of their own before the head ends, once, and a layout with no single head is not guessed at', () => {
+  const edited = addFeedLinksToLayout(layoutFile);
+  assert.equal(edited.done, 'edited');
+  assert.equal(edited.text, layoutFile.replace('</head>', `  ${feedLinksSnippet}\n</head>`));
+  assert.deepEqual(addFeedLinksToLayout(edited.text), { text: edited.text, done: 'kept' });
+  assert.match(addFeedLinksToLayout('<head><title>x</title></head>{{ content }}').text, /^<head><title>x<\/title>\{% for feed in contentTools\.feeds %\}.*\{% endfor %\}<\/head>/);
+  assert.equal(addFeedLinksToLayout('<body>{{ content }}</body>').done, 'manual');
+  assert.equal(addFeedLinksToLayout('<head></head>{% include "x" %}<head></head>').done, 'manual');
+});
+
+test('the sitemap merge is turned on in a plugin file this command wrote, and not in one it did not', () => {
+  const file = "export default function editorial(config) {\n  contentPlugin(config, { settings, preview: false, sitemap: false });\n}\n";
+  const edited = addSitemapMergeToPlugin(file);
+  assert.equal(edited.done, 'edited');
+  assert.match(edited.text, /sitemap: 'merge' \}\);/);
+  assert.deepEqual(addSitemapMergeToPlugin(edited.text), { text: edited.text, done: 'kept' });
+  assert.equal(addSitemapMergeToPlugin(file.replace('sitemap: false', 'sitemap: true')).done, 'manual');
+  assert.equal(addSitemapMergeToPlugin('export default () => {};\n').done, 'manual');
+});
+
+test('a follow-up the command can do is offered, and add does it, once, in the file where it belongs', async t => {
+  const own = "export default class {}\n";
+  const root = await site(t, { 'src/_includes/layouts/base.njk': layoutFile, 'src/sitemap.11ty.js': own });
+  await installSite(root, { siteUrl: 'https://demo.example.org' });
+  const open = await installSite(root, { siteUrl: 'https://demo.example.org' });
+  assert.deepEqual(open.offers.map(item => item.id), ['feed-links', 'sitemap']);
+  const [feed, sitemap] = open.offers;
+  assert.equal(feed.path, 'src/_includes/layouts/base.njk');
+  assert.equal(sitemap.path, 'tools/editorial/plugin.mjs');
+  assert.ok(open.advice.includes(feed.advice) && open.advice.includes(sitemap.advice), 'the advice is still there for a caller that does not know offers');
+  assert.match(feed.text, /src\/_includes\/layouts\/base\.njk has no links to them/);
+  assert.match(sitemap.text, /src\/sitemap\.11ty\.js itself is not changed/);
+  assert.equal(feed.button, 'Add feed links');
+  const dry = await installSite(root, { add: ['feed-links', 'sitemap'], dryRun: true, siteUrl: 'https://demo.example.org' });
+  assert.deepEqual(dry.changed.map(item => item.path).sort(), ['src/_includes/layouts/base.njk', 'tools/editorial/plugin.mjs']);
+  assert.equal(await readFile(join(root, 'src/_includes/layouts/base.njk'), 'utf8'), layoutFile, 'a dry run writes nothing');
+
+  const done = await installSite(root, { add: ['feed-links', 'sitemap'], siteUrl: 'https://demo.example.org' });
+  assert.deepEqual(done.changed.map(item => item.path).sort(), ['src/_includes/layouts/base.njk', 'tools/editorial/plugin.mjs']);
+  assert.deepEqual(done.offers, []);
+  assert.deepEqual(done.advice, []);
+  assert.ok(done.changed.every(item => item.what.length > 20));
+  assert.match(await readFile(join(root, 'src/_includes/layouts/base.njk'), 'utf8'), /^  \{% for feed in contentTools\.feeds %\}/m);
+  assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /sitemap: 'merge'/);
+  assert.equal(await readFile(join(root, 'src/sitemap.11ty.js'), 'utf8'), own, 'the site\'s own sitemap is not edited');
+
+  const again = await installSite(root, { add: ['feed-links', 'sitemap'], siteUrl: 'https://demo.example.org' });
+  assert.deepEqual([again.changed, again.offers, again.advice, again.notes], [[], [], [], []]);
+});
+
+test('add says why when it can not do a follow-up, and an id it does not know is refused', async t => {
+  const root = await site(t, { 'src/_includes/layouts/base.njk': '<html><body>{{ content | safe }}</body></html>\n', 'src/sitemap.11ty.js': 'export default class {}\n' });
+  await installSite(root, { siteUrl: 'https://demo.example.org' });
+  await writeFile(join(root, 'tools/editorial/plugin.mjs'), 'export default function (config) { /* mine */ }\n');
+  const plan = await installSite(root, { add: ['feed-links', 'sitemap'], siteUrl: 'https://demo.example.org' });
+  assert.deepEqual(plan.offers, [], 'with no head and a plugin file of its own there is nothing the command can do');
+  assert.deepEqual(plan.changed, []);
+  assert.ok(plan.notes.some(note => /^The feed links were not added: src\/_includes\/layouts\/base\.njk was not found, or its head could not be found in it/.test(note)));
+  assert.ok(plan.notes.some(note => /^The sitemap merge was not turned on: tools\/editorial\/plugin\.mjs was not written by this command/.test(note)));
+  await assert.rejects(installSite(root, { add: ['robots'] }), /Choose feed-links or sitemap\. robots is not something this command adds\./);
+});
+
+test('a new install with add does the follow-ups in the same run, and reports a file it made only as made', async t => {
+  const root = await site(t, { 'src/_includes/layouts/base.njk': layoutFile, 'src/sitemap.11ty.js': 'export default class {}\n' });
+  const plan = await installSite(root, { add: ['feed-links', 'sitemap'], siteUrl: 'https://demo.example.org' });
+  assert.ok(plan.created.includes('tools/editorial/plugin.mjs'));
+  assert.ok(!plan.changed.some(item => item.path === 'tools/editorial/plugin.mjs'), 'made and changed in one run is reported as made');
+  assert.ok(plan.changed.some(item => item.path === 'src/_includes/layouts/base.njk'));
+  assert.match(await readFile(join(root, 'tools/editorial/plugin.mjs'), 'utf8'), /sitemap: 'merge'/);
 });

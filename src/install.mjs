@@ -6,6 +6,7 @@ import { exists, InputError, sitePath } from './core/files.mjs';
 import { installFrontend, findPageLayout } from './frontend.mjs';
 
 // `notes` are what the site still needs before it works; `advice` is what it may want, such as its own layouts, feed links and a sitemap with these pages in it.
+// `offers` are the pieces of that advice the command can do itself, each with an id that `add` takes: the feed links in the site's layout, and the pages in its sitemap.
 // Sets a site up to use the toolkit. It adds the files a site needs and makes two small, repeatable edits, and it never replaces a file
 // that is already there. With dryRun it writes nothing and returns the same lists, so a caller can show the plan before anything happens.
 // The package itself is not added to package.json here: this command runs from the installed package, so npm has already done that.
@@ -25,6 +26,9 @@ const placeholderUrl = 'https://example.test';
 const pluginPath = 'tools/editorial/plugin.mjs';
 const ignoreLine = /^\.content-tools\/?\s*$/m;
 const ignoreBlock = '# >>> 11ty content tools (managed block)\n.content-tools/\n# <<< 11ty content tools\n';
+// The links that let feed readers and browsers find the feeds. The same line is in docs/frontend.md, under Feed links.
+export const feedLinksSnippet = '{% for feed in contentTools.feeds %}<link rel="alternate" type="application/rss+xml" title="{{ feed.label | escape }}" href="{{ feed.path | escape }}">{% endfor %}';
+export const offerIds = ['feed-links', 'sitemap'];
 
 const pluginFile = (collections, sitemap) => `import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -225,12 +229,31 @@ export async function ownCollectionFile(root, name) {
   return walk(root, 0);
 }
 
-export async function installSite(site, { collections: asked = defaultCollections, landing = true, dryRun = false, siteUrl = '' } = {}) {
+// Puts the feed links in the head of a layout, on a line of their own just before </head>. A layout with no </head>, or with more than one, is not guessed at.
+export function addFeedLinksToLayout(text) {
+  if (text.includes('contentTools.feeds')) return { text, done: 'kept' };
+  if ((text.match(/<\/head>/gi) || []).length !== 1) return { text, done: 'manual' };
+  const own = /^([ \t]*)<\/head>/im.exec(text);
+  if (own) return { text: `${text.slice(0, own.index)}${own[1]}  ${feedLinksSnippet}\n${text.slice(own.index)}`, done: 'edited' };
+  const at = text.search(/<\/head>/i);
+  return { text: `${text.slice(0, at)}${feedLinksSnippet}${text.slice(at)}`, done: 'edited' };
+}
+
+// Turns on the sitemap merge in a plugin file: the site's own sitemap.xml stays as it is, and the pages of the tools that it does not list are added when the site is built.
+export function addSitemapMergeToPlugin(text) {
+  if (/\bsitemap:\s*['"]merge['"]/.test(text)) return { text, done: 'kept' };
+  const line = /^([ \t]*contentPlugin\(config, \{[^\n]*\bsitemap:\s*)false\b/m.exec(text);
+  if (!line) return { text, done: 'manual' };
+  return { text: `${text.slice(0, line.index)}${line[1]}'merge'${text.slice(line.index + line[0].length)}`, done: 'edited' };
+}
+
+export async function installSite(site, { collections: asked = defaultCollections, landing = true, dryRun = false, siteUrl = '', add: toAdd = [] } = {}) {
   let collections = asked;
+  for (const id of toAdd) if (!offerIds.includes(id)) throw new InputError(`Choose ${offerIds.join(' or ')}. ${id} is not something this command adds.`);
   for (const key of collections) if (!kinds[key]) throw new InputError(`Choose news, events, blog, products or members. ${key} is not set up by this command.`);
   if (siteUrl && !/^https?:\/\/[^/@\s]+(\/.*)?$/.test(siteUrl)) throw new InputError('The site address must start with http:// or https://.');
   const root = await realpath(site);
-  const plan = { dryRun, layout: null, created: [], changed: [], kept: [], notes: [], advice: [] };
+  const plan = { dryRun, layout: null, created: [], changed: [], kept: [], notes: [], advice: [], offers: [] };
   // A tool whose collection the site already makes is left out, and the note says which file has it.
   const clashes = (await Promise.all(collections.map(async key => [key, await ownCollectionFile(root, key)]))).filter(([, file]) => file);
   if (clashes.length) {
@@ -246,7 +269,9 @@ export async function installSite(site, { collections: asked = defaultCollection
     return true;
   };
   const edit = async (path, text, what) => {
-    plan.changed.push({ path, what });
+    // A file this run made is not also reported as changed, and a file changed twice is reported once.
+    const earlier = plan.changed.find(item => item.path === path);
+    if (earlier) earlier.what = `${earlier.what} ${what}`; else if (!plan.created.includes(path)) plan.changed.push({ path, what });
     if (!dryRun) await writeFile(await sitePath(root, path), text);
   };
 
@@ -318,7 +343,31 @@ export async function installSite(site, { collections: asked = defaultCollection
   }));
   const plain = dataFiles.filter(item => /layout:\s*'content-tools\//.test(item.text)), own = dataFiles.filter(item => !plain.includes(item));
   if (ownLayouts && plain.length && !pageLayout) plan.advice.push(`${plain.map(item => item.path).join(', ')} use${plain.length === 1 ? 's' : ''} the plain templates in ${source}/_includes/content-tools. To use your own page layout, change the layout line in ${plain.length === 1 ? 'it' : 'each'}.`);
-  if ((own.length || pageLayout) && !await includesText(root, source, 'contentTools.feeds')) plan.advice.push(`The feed links are not in your page layout yet. Add them to the head of ${await readIf(root, `${layoutsFolder}/base.njk`) === null ? `your layout in ${layoutsFolder}` : `${layoutsFolder}/base.njk`}. The snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`);
-  if (ownSitemap && !/sitemapXml|publicEntries/.test(ownSitemap.text)) plan.advice.push(`${ownSitemap.path} does not list your News, Events and Blog pages. Use publicEntries and sitemapXml from 11ty-content-tools/eleventy in it.`);
+  if ((own.length || pageLayout) && !await includesText(root, source, 'contentTools.feeds')) {
+    // The layout the tools' pages are drawn in, else the usual one. The links go in the one that has a head to put them in.
+    const candidates = [...new Set([pageLayout && `${source}/_includes/${pageLayout}`, `${layoutsFolder}/base.njk`].filter(Boolean))];
+    let target = null;
+    for (const path of candidates) { const text = await readIf(root, path); if (text !== null && addFeedLinksToLayout(text).done === 'edited') { target = { path, text }; break; } }
+    const named = target?.path ?? (await readIf(root, `${layoutsFolder}/base.njk`) === null ? `your layout in ${layoutsFolder}` : `${layoutsFolder}/base.njk`);
+    const advice = `The feed links are not in your page layout yet. Add them to the head of ${named}. Until then the feeds still work, but feed readers and browsers cannot find them. The snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`;
+    if (target && toAdd.includes('feed-links')) await edit(target.path, addFeedLinksToLayout(target.text).text, 'Added the feed links to the head, so feed readers and browsers can find the feeds.');
+    else {
+      plan.advice.push(advice);
+      if (target) plan.offers.push({ id: 'feed-links', label: 'Feed links', button: 'Add feed links', path: target.path, advice, text: `Feed readers and browsers cannot find the feeds yet, because ${target.path} has no links to them. Adding puts one line in its head.` });
+      else if (toAdd.includes('feed-links')) plan.notes.push(`The feed links were not added: ${named} was not found, or its head could not be found in it. Add them by hand: the snippet is in node_modules/11ty-content-tools/docs/frontend.md, under Feed links.`);
+    }
+  }
+  // A sitemap the site makes itself keeps its file. The plugin adds the pages of the tools that it does not list when the site is built (sitemap: 'merge' in the plugin file), so nothing of the site's is edited.
+  const pluginText = await readIf(root, pluginPath) ?? pluginFile(collections, !ownSitemap);
+  if (ownSitemap && !/sitemapXml|publicEntries/.test(ownSitemap.text) && addSitemapMergeToPlugin(pluginText).done !== 'kept') {
+    const merge = addSitemapMergeToPlugin(pluginText);
+    const advice = `${ownSitemap.path} does not use publicEntries or sitemapXml, so your News, Events and Blog pages may be missing from sitemap.xml and search engines may not find them. To list them, use both from 11ty-content-tools/eleventy in it.`;
+    if (merge.done === 'edited' && toAdd.includes('sitemap')) await edit(pluginPath, merge.text, `Turned on the sitemap merge: the pages of the tools that ${ownSitemap.path} does not list are added to sitemap.xml when the site is built. ${ownSitemap.path} is not changed.`);
+    else {
+      plan.advice.push(advice);
+      if (merge.done === 'edited') plan.offers.push({ id: 'sitemap', label: 'Sitemap', button: 'Add the pages to the sitemap', path: pluginPath, advice, text: `${ownSitemap.path} may not list the News, Events and Blog pages. Adding makes the build put any it is missing into sitemap.xml. ${ownSitemap.path} itself is not changed.` });
+      else if (toAdd.includes('sitemap')) plan.notes.push(`The sitemap merge was not turned on: ${pluginPath} was not written by this command. Set sitemap: 'merge' in its contentPlugin call, or use publicEntries and sitemapXml in ${ownSitemap.path}.`);
+    }
+  }
   return plan;
 }

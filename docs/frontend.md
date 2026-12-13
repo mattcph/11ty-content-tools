@@ -13,6 +13,19 @@ content-tools install --site . --site-url https://www.example.org --json
 
 The first line only reports. The result lists `created` files, `changed` files (each with what changed), `kept` files that were already there, and `notes` for what the command leaves to you. It writes `content-tools.config.json`, `tools/editorial/plugin.mjs`, a data file and a list page for each of News, Events, Blog, Products and Members (`--collections news,events` chooses, `--no-landing` skips the list pages, and a site that already has a page for a collection keeps it; Products and Members also get the choices their forms need), and the page file that holds your layout. The templates and styles are served by the package (see below). It makes two edits: it imports the plugin in `eleventy.config.js` and adds it to a `const plugins = [...]` list, and it adds `.content-tools/` to `.gitignore`. An existing file is never replaced, and a second run changes nothing. A config of another shape is not edited: the notes say the two lines to add. Without `--site-url` the config gets `https://example.test` and a note says to set the real address, because the feeds need one.
 
+### Follow-ups the command can do for you
+
+Two things a site may want are not part of a plain install, because they change a file the site already has. The result lists them in `offers` (each has an `id`, a `button` label, the `path` it would change and a plain `text`), and `--add` does them:
+
+```sh
+content-tools install --site . --add feed-links,sitemap --json
+```
+
+- `feed-links` puts the line from Feed links (below) on its own line just before `</head>` in your page layout. A layout with no head, or more than one, is left alone and a note says so.
+- `sitemap` is for a site that makes its own `sitemap.xml`. It does not edit that file. It sets `sitemap: 'merge'` in `tools/editorial/plugin.mjs`, and the build then adds the News, Events, Blog, Products and Members pages that the site's sitemap does not list. The site's own lines stay as they are, a page it lists is not added twice, and a sitemap with no addresses in it (a staging build) gets none. Noindex pages, drafts and pages not yet published are never added.
+
+Both are one small change you can undo, and a second run changes nothing. The advice text stays in the result for anything that does not know `offers`.
+
 ## Where the pages sit, and how to restyle them
 
 The tools' pages are drawn inside **your** page layout, so they get your header, footer and fonts with nothing copied. `content-tools install` looks for the layout that prints `{{ content }}` (`src/_includes/layouts/base.njk` first) and writes its name into one file, `src/_includes/content-tools/page.njk`:
@@ -49,7 +62,7 @@ Every tool has the same two views. The list shows a card (image, a small line wi
 
 ## Feed links
 
-The plugin makes a feed for each collection. To tell readers and browsers where they are, add this to the head of your page layout. The plain templates already have it.
+The plugin makes a feed for each collection. To tell readers and browsers where they are, add this to the head of your page layout (`content-tools install --add feed-links` does it for you). The plain templates already have it.
 
 ```njk
 {% for feed in contentTools.feeds %}<link rel="alternate" type="application/rss+xml" title="{{ feed.label | escape }}" href="{{ feed.path | escape }}">{% endfor %}

@@ -211,6 +211,8 @@ export default class {
 
 This covers ordinary pages, products, news and events. It uses canonical absolute HTML URLs, deduplicates entries and excludes drafts, future publication dates, examples, noindex pages, external canonical URLs and non-HTML endpoints. `updated` or `lastModified` supplies `<lastmod>`; a build date is never invented. Saving identical content preserves its update date. Sitemaps exceeding protocol limits fail explicitly so the site can add an index.
 
+A third way leaves the site's sitemap file alone: set `sitemap: 'merge'` in `contentPlugin`'s options (`content-tools install --add sitemap` does it in the plugin file it wrote). The build then adds the pages of these tools that the site's `sitemap.xml` does not list, keeps the site's own lines, and adds nothing to a sitemap that lists no addresses.
+
 ## Checks
 
 ```sh
