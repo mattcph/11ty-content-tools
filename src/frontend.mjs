@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './core/config.mjs';
 import { exists, InputError, sitePath } from './core/files.mjs';
+import { listedPages } from './core/list-pages.mjs';
 
 const folder = fileURLToPath(new URL('../frontend/', import.meta.url));
 
@@ -163,7 +164,10 @@ export function frontendPlugin(config, { settings } = {}) {
   servePackage(config, types[0]);
   // The archive of past events is a page of the package, at the Events page's address and archive/. A site that wrote its own archive page keeps it.
   const events = types.find(type => type.collection === 'events');
-  if (events && !hasEventPage(events, 'archive')) config.addTemplate('content-tools/events-archive.njk', ' ', {
+  const ownArchive = events ? hasEventPage(events, 'archive') : true;
+  // A page the build makes with no file of the site's is listed for the sitemap here; the sitemap can not find it in the site's files or its collections.
+  if (!ownArchive) listedPages(config).push(() => `${events.landingUrl || events.urlPrefix}archive/`);
+  if (!ownArchive) config.addTemplate('content-tools/events-archive.njk', ' ', {
     layout: 'content-tools/events-listing.njk', title: `${events.label} archive`, description: `Past ${events.label.toLowerCase()}.`, eventsView: 'archive', contentType: 'listing', eleventyExcludeFromCollections: true,
     eleventyImport: { collections: ['events'] },
     eleventyComputed: {

@@ -362,10 +362,10 @@ export async function installSite(site, { collections: asked = defaultCollection
   if (ownSitemap && !/sitemapXml|publicEntries/.test(ownSitemap.text) && addSitemapMergeToPlugin(pluginText).done !== 'kept') {
     const merge = addSitemapMergeToPlugin(pluginText);
     const advice = `${ownSitemap.path} does not use publicEntries or sitemapXml, so your News, Events and Blog pages may be missing from sitemap.xml and search engines may not find them. To list them, use both from 11ty-content-tools/eleventy in it.`;
-    if (merge.done === 'edited' && toAdd.includes('sitemap')) await edit(pluginPath, merge.text, `Turned on the sitemap merge: the pages of the tools that ${ownSitemap.path} does not list are added to sitemap.xml when the site is built. ${ownSitemap.path} is not changed.`);
+    if (merge.done === 'edited' && toAdd.includes('sitemap')) await edit(pluginPath, merge.text, `Turned on the sitemap merge: when the site is built, the pages of the tools that ${ownSitemap.path} does not list are added to sitemap.xml, and any marked noindex are taken out. ${ownSitemap.path} is not changed.`);
     else {
       plan.advice.push(advice);
-      if (merge.done === 'edited') plan.offers.push({ id: 'sitemap', label: 'Sitemap', button: 'Add the pages to the sitemap', path: pluginPath, advice, text: `${ownSitemap.path} may not list the News, Events and Blog pages. Adding makes the build put any it is missing into sitemap.xml. ${ownSitemap.path} itself is not changed.` });
+      if (merge.done === 'edited') plan.offers.push({ id: 'sitemap', label: 'Sitemap', button: 'Add the pages to the sitemap', path: pluginPath, advice, text: `${ownSitemap.path} may not list the News, Events and Blog pages. Adding makes the build put them right in sitemap.xml: the entries and list pages it is missing are added, and any marked noindex are taken out. ${ownSitemap.path} itself is not changed.` });
       else if (toAdd.includes('sitemap')) plan.notes.push(`The sitemap merge was not turned on: ${pluginPath} was not written by this command. Set sitemap: 'merge' in its contentPlugin call, or use publicEntries and sitemapXml in ${ownSitemap.path}.`);
     }
   }

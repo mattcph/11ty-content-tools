@@ -22,7 +22,7 @@ content-tools install --site . --add feed-links,sitemap --json
 ```
 
 - `feed-links` puts the line from Feed links (below) on its own line just before `</head>` in your page layout. A layout with no head, or more than one, is left alone and a note says so.
-- `sitemap` is for a site that makes its own `sitemap.xml`. It does not edit that file. It sets `sitemap: 'merge'` in `tools/editorial/plugin.mjs`, and the build then adds the News, Events, Blog, Products and Members pages that the site's sitemap does not list. The site's own lines stay as they are, a page it lists is not added twice, and a sitemap with no addresses in it (a staging build) gets none. Noindex pages, drafts and pages not yet published are never added.
+- `sitemap` is for a site that makes its own `sitemap.xml`. It does not edit that file. It sets `sitemap: 'merge'` in `tools/editorial/plugin.mjs`, and the build then puts the pages of the tools right in what the site's sitemap builds: the News, Events, Blog, Products and Members pages that the site's sitemap does not list are added, together with the pages that list them (the News page, the Events page and its archive, and so on); a page of the tools that is marked `noindex` or `sitemap: false` is taken out if the site's sitemap lists it. Every other line of the site's stays as it is, a page it lists is not added twice, and a sitemap with no addresses in it (a staging build) gets none. Drafts, pages not yet published and placeholders are never added, and neither are pages of the site's own that its sitemap chose not to list.
 
 Both are one small change you can undo, and a second run changes nothing. The advice text stays in the result for anything that does not know `offers`.
 
@@ -176,7 +176,7 @@ permalink: /blog/{% if pagination.pageNumber > 0 %}page/{{ pagination.pageNumber
 ---
 ```
 
-`contentType: listing` prevents validation as an individual record. Excluding the listing from collections prevents a circular pagination dependency. Its pages still render as public HTML, but that explicit exclusion also omits them from the generic collection-based sitemap; add listing URLs in a site-owned sitemap if desired. All eligible detail pages remain in the supplied sitemap.
+`contentType: listing` prevents validation as an individual record. Excluding the listing from collections prevents a circular pagination dependency. Its pages still render as public HTML, but that exclusion also hides them from any sitemap that reads the collections. So the plugin's sitemap (`sitemap: true` or `sitemap: 'merge'`) finds the list pages itself: a page whose front matter has `collectionKey: <tool>` or `contentType: listing`, at its permalink up to the first template tag (the first page of a paginated list), and the Events archive the package makes. A list page that is `noindex`, `sitemap: false`, a draft or a placeholder is not listed. A sitemap you write yourself with `publicEntries` does not see list pages; use `sitemap: 'merge'` for that. All eligible detail pages are in the supplied sitemap.
 
 Events use `collections.events` in start-date order; News and Blog use their corresponding collections newest first. Pagination links work without JavaScript.
 

@@ -211,7 +211,7 @@ export default class {
 
 This covers ordinary pages, products, news and events. It uses canonical absolute HTML URLs, deduplicates entries and excludes drafts, future publication dates, examples, noindex pages, external canonical URLs and non-HTML endpoints. `updated` or `lastModified` supplies `<lastmod>`; a build date is never invented. Saving identical content preserves its update date. Sitemaps exceeding protocol limits fail explicitly so the site can add an index.
 
-A third way leaves the site's sitemap file alone: set `sitemap: 'merge'` in `contentPlugin`'s options (`content-tools install --add sitemap` does it in the plugin file it wrote). The build then adds the pages of these tools that the site's `sitemap.xml` does not list, keeps the site's own lines, and adds nothing to a sitemap that lists no addresses.
+A third way leaves the site's sitemap file alone: set `sitemap: 'merge'` in `contentPlugin`'s options (`content-tools install --add sitemap` does it in the plugin file it wrote). The build then puts the tools' part of the site's `sitemap.xml` right. It adds the News, Events, Blog, Products and Members pages the sitemap does not list, with the pages that list them (found by `collectionKey` or `contentType: listing`, and the Events archive), and takes out a page of the tools that is `noindex` or `sitemap: false`. The site's other lines stay as they are, and a sitemap that lists no addresses gets none. List pages are left out of collections on purpose, so `publicEntries` cannot see them; the plugin's own sitemap (`sitemap: true`) and the merge both list them.
 
 ## Checks
 

@@ -6,6 +6,7 @@ import { loadConfig } from './core/config.mjs';
 import { readingMinutes, relatedPosts } from './blog.mjs';
 import { groupMembers, sortMembers } from './members.mjs';
 import { eventsView } from './events.mjs';
+import { listedPages, listPageUrls } from './core/list-pages.mjs';
 
 const xml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 export function publicEntries(items, { baseUrl, now = Date.now(), preview = false } = {}) {
@@ -33,17 +34,20 @@ export function sitemapXml(entries) {
   if (Buffer.byteLength(result) > 50 * 1024 * 1024) throw new Error('This sitemap needs an index: it exceeds 50 MB.');
   return result;
 }
-// A sitemap the site makes itself, with the entries it does not list put in. The site's own lines stay as they are. A sitemap with no address in it is a site that
-// publishes none (a staging build, say), and gets none. Not a sitemap at all (no closing urlset) is returned unchanged.
+// A sitemap the site makes itself, with the entries of the tools put right. Entries it does not list are added; an address in `leftOut` (a tool's entry that is marked
+// noindex or sitemap: false, which a sitemap must not list) is taken out. Every other line of the site's is kept as it is. A sitemap with no address in it is a site
+// that publishes none (a staging build, say), and gets none. Not a sitemap at all (no closing urlset) is returned unchanged.
 const unxml = value => value.replace(/&(lt|gt|quot|apos|amp);/g, (_, name) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[name]));
-export function mergeSitemap(content, entries) {
-  const at = content.lastIndexOf('</urlset>');
-  if (at < 0) return content;
-  const listed = new Set([...content.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(match => unxml(match[1])));
-  if (!listed.size) return content;
+const locOf = block => { const found = /<loc>\s*([^<]*?)\s*<\/loc>/.exec(block); return found && unxml(found[1]); };
+export function mergeSitemap(content, entries, leftOut = []) {
+  if (content.lastIndexOf('</urlset>') < 0 || !/<loc>/.test(content)) return content;
+  const drop = new Set(leftOut);
+  const kept = drop.size ? content.replace(/[ \t]*<url>[\s\S]*?<\/url>[ \t]*\n?/g, block => drop.has(locOf(block)) ? '' : block) : content;
+  const listed = new Set([...kept.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(match => unxml(match[1])));
   const missing = entries.filter(item => !listed.has(item.url));
-  if (!missing.length) return content;
-  return `${content.slice(0, at)}${/\n\s*$/.test(content.slice(0, at)) ? '' : '\n'}${missing.map(sitemapLine).join('\n')}\n${content.slice(at)}`;
+  if (!missing.length) return kept;
+  const at = kept.lastIndexOf('</urlset>');
+  return `${kept.slice(0, at)}${/\n\s*$/.test(kept.slice(0, at)) ? '' : '\n'}${missing.map(sitemapLine).join('\n')}\n${kept.slice(at)}`;
 }
 // What a page says about an entry (a site's layout puts it in the page's description, and a build can require one). The entry's own description wins; then
 // the short description (products and members) or the introduction; then something made from what the entry has, so no page is left without one.
@@ -151,10 +155,20 @@ export function contentPlugin(config, { settings, preview = false, sitemap = fal
   }
   if (sitemap && !state.sitemap) {
     state.sitemap = true;
-    config.addCollection('contentToolsSitemap', api => (state.sitemapEntries = publicEntries(api.getAll(), { baseUrl: state.settings[0].siteUrl, preview, now: state.now() })));
+    // The entries of a sitemap: every public page, or with `merge` only the pages of the tools, and the pages that list the tools, which no collection holds.
+    // With `merge`, the tools' entries that are left out (noindex, sitemap: false) are listed too, so the site's own lines for them can be taken out.
+    config.addCollection('contentToolsSitemap', api => {
+      const base = state.settings[0].siteUrl, now = state.now(), merging = sitemap === 'merge';
+      const all = api.getAll(), ours = item => state.settings.some(type => belongs(type, item.data || {}));
+      const entries = new Map(publicEntries(merging ? all.filter(ours) : all, { baseUrl: base, now, preview }).map(entry => [entry.url, entry]));
+      if (!preview) for (const url of listPageUrls(state.settings, { baseUrl: base, now, extra: listedPages(config) })) if (!entries.has(url)) entries.set(url, { url });
+      state.sitemapEntries = [...entries.values()].sort((a, b) => a.url.localeCompare(b.url));
+      state.sitemapLeftOut = merging && !preview ? all.filter(item => item.url && ours(item)).map(item => new URL(item.url, base).href).filter(url => !entries.has(url)) : [];
+      return state.sitemapEntries;
+    });
     // `sitemap: 'merge'` is for a site that makes /sitemap.xml itself: its file is not changed, and the entries of these tools that it does not list are added to what it builds.
     if (sitemap === 'merge') config.addTransform('contentToolsSitemapMerge', function (content) {
-      return this.page?.url === '/sitemap.xml' ? mergeSitemap(content, state.sitemapEntries || []) : content;
+      return this.page?.url === '/sitemap.xml' ? mergeSitemap(content, state.sitemapEntries || [], state.sitemapLeftOut || []) : content;
     });
     else config.addTemplate('content-tools/sitemap.11ty.js', ({ collections }) => sitemapXml(collections.contentToolsSitemap), { permalink: '/sitemap.xml', layout: false, eleventyExcludeFromCollections: true, eleventyImport: { collections: ['contentToolsSitemap'] } });
   }
