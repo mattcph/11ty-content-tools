@@ -8,8 +8,6 @@ For contributor forms to send out, download the [complete contributor pack](cont
 
 For reusable public templates, listings and CSS, see [Public content templates](docs/frontend.md). For document-and-image entry through agents, see [Agent assisted content entry](docs/agent-authoring.md).
 
-For the implemented OCA editorial integration and its verification plan, including sample entries in all four tools, see [OCA editorial integration plan](docs/oca-editorial-integration-plan.md).
-
 For the Events and Blog storage model, template integration and a CSS starting point, see [Events and Blog site guide](docs/events-and-blog.md).
 
 ## Try the content wizards
