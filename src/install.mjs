@@ -261,11 +261,15 @@ export async function installSite(site, { collections: asked = defaultCollection
     for (const [key, file] of clashes) plan.notes.push(`${key[0].toUpperCase()}${key.slice(1)} was not set up: ${file} already makes a collection called ${key}, and two collections with one name stop the site from starting. Take that out of ${file} first, or leave ${key[0].toUpperCase()}${key.slice(1)} out.`);
     if (!collections.length) return plan;
   }
-  const add = async (path, text) => {
+  // What is written last (`last`): the data file of each collection. It is the site's record that the collection is set up, and a clone of the site carries it, so a run
+  // that stops part way must not have written one. The plan says what will be made in the order it is asked, and the files are written when everything else is done.
+  const later = [];
+  const add = async (path, text, { last = false } = {}) => {
     const file = await sitePath(root, path);
     if (await exists(file)) { plan.kept.push(path); return false; }
     plan.created.push(path);
-    if (!dryRun) { await mkdir(dirname(file), { recursive: true }); await writeFile(file, text); }
+    const write = async () => { await mkdir(dirname(file), { recursive: true }); await writeFile(file, text); };
+    if (!dryRun) { if (last) later.push(write); else await write(); }
     return true;
   };
   const edit = async (path, text, what) => {
@@ -301,7 +305,7 @@ export async function installSite(site, { collections: asked = defaultCollection
     if (withFrontend.done === 'manual') plan.notes.push(`${pluginPath} does not register the package templates. Add: import { frontendPlugin } from '11ty-content-tools/frontend'; and frontendPlugin(config, { settings }); next to contentPlugin.`);
   }
   for (const key of collections) {
-    await add(`${source}/${settings[key].folder}/${key}.11tydata.js`, dataFile(key, settings[key]));
+    await add(`${source}/${settings[key].folder}/${key}.11tydata.js`, dataFile(key, settings[key]), { last: true });
     if (key === 'members') await add(settings[key].levels, starterLevels);
     if (key === 'products') { await add(settings[key].manufacturers, starterManufacturers); await add(settings[key].taxonomy, starterTaxonomy); }
     if (!landing) continue;
@@ -369,5 +373,7 @@ export async function installSite(site, { collections: asked = defaultCollection
       else if (toAdd.includes('sitemap')) plan.notes.push(`The sitemap merge was not turned on: ${pluginPath} was not written by this command. Set sitemap: 'merge' in its contentPlugin call, or use publicEntries and sitemapXml in ${ownSitemap.path}.`);
     }
   }
+  // Everything that could stop the run is done: now the data files, so a site reads as having a collection set up only when the run got this far.
+  for (const write of later) await write();
   return plan;
 }

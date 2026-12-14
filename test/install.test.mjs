@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -90,6 +90,25 @@ test('installing adds the files and the two edits, and a second run changes noth
   assert.deepEqual(again.created, []);
   assert.deepEqual(again.changed, []);
   assert.ok(again.kept.includes('eleventy.config.js') && again.kept.includes('.gitignore'));
+});
+
+// The data file of a collection (<source>/<collection>/<collection>.11tydata.js) is the site's record that the collection is set up, and a clone of the site carries it, so the
+// app reads a site as having Products or Members when the file is there. An install that stops part way must therefore not have written one: the data files are the last thing
+// it writes, after the config edit and the ignore block, which are the steps that can fail (a file that can not be written).
+test('an install that stops part way leaves no data file, and running it again finishes it', { skip: process.getuid?.() === 0 && 'a file mode does not stop the super user' }, async t => {
+  const all = { collections: ['news', 'events', 'blog', 'products', 'members'] };
+  for (const blocked of ['eleventy.config.js', '.gitignore']) {
+    const root = await site(t, { '.gitignore': 'node_modules/\n' });
+    await chmod(join(root, blocked), 0o444);
+    await assert.rejects(installSite(root, all), /EACCES|permission/i, `${blocked} can not be written`);
+    assert.deepEqual((await tree(root)).filter(name => name.endsWith('.11tydata.js')), [], `no collection looks set up after a stop at ${blocked}`);
+    assert.ok(existsSync(join(root, 'tools/editorial/plugin.mjs')), 'the other files the run wrote stay: running it again keeps them');
+    await chmod(join(root, blocked), 0o644);
+    const plan = await installSite(root, all);
+    assert.deepEqual(plan.created.filter(name => name.endsWith('.11tydata.js')).sort(), ['src/blog/blog.11tydata.js', 'src/events/events.11tydata.js', 'src/members/members.11tydata.js', 'src/news/news.11tydata.js', 'src/products/products.11tydata.js'], 'the second run writes them');
+    assert.ok(plan.kept.includes('tools/editorial/plugin.mjs') && !plan.created.includes('tools/editorial/plugin.mjs'), 'and keeps what the first run wrote');
+    assert.match(await readFile(join(root, 'eleventy.config.js'), 'utf8'), /editorial/, 'and the edit the first run could not make');
+  }
 });
 
 test('files that are already there are kept, a site with its own landing page and sitemap gets neither', async t => {
