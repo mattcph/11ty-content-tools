@@ -5,7 +5,7 @@ layout: content-tools/page.njk
   <header>
     {% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}
     {% include 'content-tools/heading.njk' %}
-    {% if introShown != false and introOnPage != 'hide' %}<p class="ct-intro">{{ (introduction or description) | escape }}</p>{% endif %}
+    {% if introShown != false %}<p class="ct-intro">{{ (introduction or description) | escape }}</p>{% endif %}
   </header>
   <dl class="ct-details">
     <dt>Starts</dt><dd><time datetime="{{ starts | escape }}">{{ starts | contentToolsDate(timezone) }}</time></dd>

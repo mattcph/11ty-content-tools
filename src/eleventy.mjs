@@ -63,11 +63,11 @@ export function entryDescription(collection, data) {
 }
 function collectionData(collection, contentType, defaults, options = {}) {
   const { urlPrefix = defaults.urlPrefix, layout = defaults.layout, showTitle = true, showIntro = true } = options;
-  // An entry says Show or Hide for itself (titleOnPage, introOnPage); an entry that says nothing follows the site default given here.
-  const shown = (value, fallback) => value === 'show' ? true : value === 'hide' ? false : fallback;
+  // The entry's own tick (introOnPage) decides whether its introduction is printed on its page; an entry with none follows the site default given here.
+  // A list page can leave its title out with titleOnPage: hide; the collection's showTitle is for its entries.
   return { tags: [collection], contentType, layout, eleventyComputed: {
-    titleShown: data => shown(data.titleOnPage, showTitle),
-    introShown: data => shown(data.introOnPage, showIntro),
+    titleShown: () => showTitle,
+    introShown: data => typeof data.introOnPage === 'boolean' ? data.introOnPage : showIntro,
     permalink: data => data.permalink || `${urlPrefix}${data.slug || data.page.fileSlug}/`,
     description: data => entryDescription(collection, data)
   } };

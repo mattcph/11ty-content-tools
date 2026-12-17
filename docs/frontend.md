@@ -227,8 +227,6 @@ Dates on the pages are shown as `4 December 2026` (with the time, `4 December 20
 
 ## Showing the title and the introduction on a page
 
-The package's entry and list pages print the title (an `<h1>`) and, on an entry's own page, its introduction. Both can be left out.
+The card on a list always shows an entry's introduction. On the entry's own page it is printed only if the entry's *Show on article page also.* box (under the introduction in the form, saved as `introOnPage`) is ticked. An entry saved before the box existed has none, and follows the collection's default: `newsData({ layout: 'content-tools/news.njk', showIntro: false })` (the default is `true`).
 
-- **One entry:** the form's *Title on the page* and *Introduction on the page* choices (Site default, Show, Hide) write `titleOnPage` and `introOnPage` (`show` or `hide`) into the entry. Empty is not written, so the entry follows the site default. The card on a list always shows its introduction.
-- **A whole collection:** give the collection's data file the defaults, for example `newsData({ layout: 'content-tools/news.njk', showTitle: false, showIntro: false })`. An entry's own choice wins over it.
-- **A list page:** add `titleOnPage: hide` to its front matter. Anything written in the list page's own body is printed after the heading, so a site can write its own.
+The title (`<h1>`) of the tools' pages comes from `heading.njk`. A list page leaves it out with `titleOnPage: hide` in its front matter, and a collection leaves out its entries' titles with `showTitle: false` in its data file. Anything written in a list page's own body is printed after the heading, so a site can write its own.

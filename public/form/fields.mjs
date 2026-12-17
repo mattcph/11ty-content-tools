@@ -9,7 +9,7 @@ function fieldControl(field, label) {
   el.name = field.key;
   if (el.tagName === 'INPUT') el.type = ({ checkbox: 'checkbox', datetime: 'datetime-local', url: 'url' })[field.type] || 'text';
   if (field.type === 'select') {
-    el.append(new Option(field.emptyLabel || 'Choose', ''));
+    el.append(new Option('Choose', ''));
     for (const value of field.options) el.append(new Option(field.optionLabels?.[value] || value, value));
   }
   if (field.type === 'markdown' && !markdown) el.dataset.markdown = '';
