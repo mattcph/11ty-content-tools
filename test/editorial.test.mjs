@@ -100,7 +100,7 @@ test('the tick under the introduction decides whether an entry prints it on its 
   const { root } = await fixture(t, { editorial: true });
   const news = (await loadConfigs(root)).find(s => s.collection === 'news');
   assert.deepEqual(news.fields.slice(news.fields.findIndex(f => f.key === 'introduction'), -1).map(f => [f.key, f.type, f.label]),
-    [['introduction', 'textarea', 'Introduction'], ['introOnPage', 'checkbox', 'Show on article page also.']]);
+    [['introduction', 'textarea', 'Introduction'], ['introOnPage', 'checkbox', 'Show on article page']]);
   await saveRecord(news, content('ticked', { introOnPage: true }));
   await saveRecord(news, content('unticked', { introOnPage: false }));
   // The example site carries its own older copy of the templates: the package's own are what is tried here.

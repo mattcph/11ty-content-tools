@@ -20,7 +20,7 @@ test('one form switches between Events, Basic News and Blog; News needs no event
   assert.equal(await page.locator('#field-starts').count(),0);assert.equal(await page.locator('#field-ends').count(),0);assert.equal(await page.locator('#field-location').count(),0);
   await page.getByLabel('Title',{exact:true}).fill('Browser news');await page.getByLabel('Address slug').fill('browser-news');
   await page.getByLabel('Publication date and time').fill('2026-01-01T10:00');
-  await page.getByLabel('Draft (excluded from public builds)').uncheck();
+  await page.getByLabel('Draft', { exact: true }).uncheck();
   await page.getByRole('button',{name:'2. Text',exact:true}).click();
   await page.getByLabel('Introduction',{exact:true}).fill('News introduction.');await page.getByLabel('Content (Markdown)').fill('News body.');
   await page.getByRole('button',{name:'3. Images',exact:true}).click();

@@ -18,7 +18,7 @@ test('Events form saves and reloads a gallery, retains its default image, valida
   await page.goto(server.url); await page.getByRole('link', { name: 'Open Events', exact: true }).click(); await page.locator('#editor').waitFor({ state: 'visible' });
   await page.getByLabel('Title', { exact: true }).fill('Browser test event');
   await page.getByLabel('Address slug').fill('browser-event');
-  await page.getByLabel('Draft (excluded from public builds)').uncheck();
+  await page.getByLabel('Draft', { exact: true }).uncheck();
   await page.getByLabel('Publication date and time').fill('2026-01-01T10:00');
   await page.getByLabel('Starts', { exact: true }).fill('2027-02-01T10:00');
   await page.getByLabel('Location or online venue').fill('Test venue');

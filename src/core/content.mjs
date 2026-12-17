@@ -4,7 +4,7 @@ import { timestamp, validZone, isDateOnly } from './dates.mjs';
 export const metadataFields = [
   { key: 'title', label: 'Title', type: 'text', section: 'details', required: true },
   { key: 'slug', label: 'Address slug', type: 'text', section: 'details', required: true },
-  { key: 'draft', label: 'Draft (excluded from public builds)', type: 'checkbox', section: 'details' },
+  { key: 'draft', label: 'Draft', type: 'checkbox', section: 'details' },
   { key: 'date', label: 'Publication date and time', type: 'datetime', section: 'details', required: true },
   { key: 'timezone', label: 'Timezone', type: 'text', section: 'details', required: true },
   { key: 'author', label: 'Author or organisation', type: 'text', section: 'details' },
@@ -12,7 +12,7 @@ export const metadataFields = [
 ];
 export const textFields = [
   { key: 'introduction', label: 'Introduction', type: 'textarea', section: 'text', required: true },
-  { key: 'introOnPage', label: 'Show on article page also.', type: 'checkbox', section: 'text' },
+  { key: 'introOnPage', label: 'Show on article page', type: 'checkbox', section: 'text' },
   { key: 'body', label: 'Content (Markdown)', type: 'markdown', section: 'text', required: true }
 ];
 const types = new Set(['text', 'textarea', 'markdown', 'checkbox', 'datetime', 'tags', 'url', 'select', 'lines']);
