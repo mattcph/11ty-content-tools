@@ -1,7 +1,7 @@
 ---
 layout: content-tools/page.njk
 ---
-{% include 'content-tools/heading.njk' %}
+{% include 'content-tools/heading.njk' %}{% if content %}<div class="ct-intro-text">{{ content | safe }}</div>{% endif %}
 <form id="product-filters" class="ct-filters" data-catalog="{{ contentTools.productCatalog | escape }}" hidden>
 <label>Search<input name="q" type="search" placeholder="Name, manufacturer or description"></label>
 <label>Manufacturer<select name="manufacturer" aria-label="Manufacturer"><option value="">All manufacturers</option>{% for option in collections.products | contentToolsFacet('manufacturer') %}<option value="{{ option.key | escape }}">{{ option.label | escape }}</option>{% endfor %}</select></label>
