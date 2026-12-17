@@ -169,14 +169,16 @@ async function hasLanding(root, source, key) {
 // Adds the plugin to a config that lists its plugins in `const plugins = [...]`. Anything else is left alone and said in a note.
 export function addPluginToConfig(text) {
   let program;
-  try { program = parse(text, { ecmaVersion: 'latest', sourceType: 'module' }); }
+  // The words of a comment do not count: the config the migration writes says in a comment that the installer adds its "editorial" plugin.
+  let code = text;
+  try { program = parse(text, { ecmaVersion: 'latest', sourceType: 'module', onComment: (block, body, start, end) => { code = code.slice(0, start) + ' '.repeat(end - start) + code.slice(end); } }); }
   catch { return { text, done: 'manual' }; }
   const imports = program.body.filter(node => node.type === 'ImportDeclaration');
   if (imports.some(node => String(node.source.value).replace(/^\.\//, '') === pluginPath)) return { text, done: 'kept' };
   const declarations = program.body.filter(node => node.type === 'VariableDeclaration' && ['const', 'let'].includes(node.kind))
     .flatMap(node => node.declarations).filter(node => node.id.type === 'Identifier' && node.id.name === 'plugins');
   const list = declarations.length === 1 ? declarations[0].init : null;
-  if (!imports.length || /\beditorial\b/.test(text)) return { text, done: 'manual' };
+  if (!imports.length || /\beditorial\b/.test(code)) return { text, done: 'manual' };
   let insertions;
   if (list?.type === 'ArrayExpression') {
     if (list.elements.some(node => node === null)) return { text, done: 'manual' };

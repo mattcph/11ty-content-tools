@@ -155,6 +155,13 @@ test('a config that does not list its plugins in one line is not edited, and the
   assert.equal(addPluginToConfig("import e from './tools/editorial/plugin.mjs';\nconst plugins = [e];\n").done, 'kept');
 });
 
+test('the word "editorial" in a comment, as the migration writes it, does not stop the plugin being added', () => {
+  const text = "import a from 'a';\n// The Content Tools installer adds its editorial plugin to this list when selected.\nconst plugins = [];\n";
+  const result = addPluginToConfig(text);
+  assert.equal(result.done, 'edited');
+  assert.match(result.text, /const plugins = \[editorial\];/);
+});
+
 test('an address given is used and not flagged, and one that is not an address is refused', async t => {
   const root = await site(t);
   const plan = await installSite(root, { siteUrl: 'https://www.example.org' });
