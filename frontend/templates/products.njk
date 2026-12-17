@@ -1,7 +1,7 @@
 ---
 layout: content-tools/page.njk
 ---
-<article class="ct-entry ct-product"><header>{% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}{% include 'content-tools/heading.njk' %}<p class="ct-meta">{{ contentToolsProducts.manufacturers[manufacturer].name | escape }} · {{ contentToolsProducts.productTypes[productType] | escape }} · {{ contentToolsProducts.statuses[status] | escape }}</p><p class="ct-intro">{{ shortDescription | escape }}</p></header>
+<article class="ct-entry ct-product"><header>{% if draft %}<p class="ct-notice">Draft preview</p>{% endif %}{% include 'content-tools/heading.njk' %}<p class="ct-meta">{{ contentToolsProducts.manufacturers[manufacturer].name | escape }} · {{ contentToolsProducts.productTypes[productType] | escape }} · {{ contentToolsProducts.statuses[status] | escape }}</p>{% if introShown != false and introOnPage != 'hide' %}<p class="ct-intro">{{ shortDescription | escape }}</p>{% endif %}</header>
 {% include 'content-tools/hero.njk' %}<div class="ct-prose">{{ content | safe }}</div>
 {% if highlights.length %}<h2>Highlights</h2><ul>{% for point in highlights %}<li>{{ point | escape }}</li>{% endfor %}</ul>{% endif %}
 {% if website %}<p><a class="ct-button" href="{{ website | escape }}">Product website</a></p>{% endif %}

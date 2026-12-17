@@ -8,7 +8,9 @@ export const metadataFields = [
   { key: 'date', label: 'Publication date and time', type: 'datetime', section: 'details', required: true },
   { key: 'timezone', label: 'Timezone', type: 'text', section: 'details', required: true },
   { key: 'author', label: 'Author or organisation', type: 'text', section: 'details' },
-  { key: 'tags', label: 'Tags (comma separated)', type: 'tags', section: 'details' }
+  { key: 'tags', label: 'Tags (comma separated)', type: 'tags', section: 'details' },
+  { key: 'titleOnPage', label: 'Title on the page', type: 'select', options: ['show', 'hide'], optionLabels: { show: 'Show', hide: 'Hide' }, emptyLabel: 'Site default', section: 'details', help: 'Whether the page prints the title above the text. Site default is set in the collection’s data file.' },
+  { key: 'introOnPage', label: 'Introduction on the page', type: 'select', options: ['show', 'hide'], optionLabels: { show: 'Show', hide: 'Hide' }, emptyLabel: 'Site default', section: 'details', help: 'Whether the page prints the introduction (the card always does). Site default is set in the collection’s data file.' }
 ];
 export const textFields = [
   { key: 'introduction', label: 'Introduction', type: 'textarea', section: 'text', required: true },
@@ -69,6 +71,8 @@ export function normalizeContent(raw, body, settings, choices = {}) {
   }
   data.tags = [...new Set([settings.collection, ...list(data.tags, 'Tags')])];
   data.contentType = settings.contentType;
+  // Empty means the site default: leave it out of the entry's file.
+  for (const key of ['titleOnPage', 'introOnPage']) if (!data[key]) delete data[key];
   data.description = data.introduction;
   return data;
 }

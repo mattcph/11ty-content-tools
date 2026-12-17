@@ -62,8 +62,12 @@ export function entryDescription(collection, data) {
   return title;
 }
 function collectionData(collection, contentType, defaults, options = {}) {
-  const { urlPrefix = defaults.urlPrefix, layout = defaults.layout } = options;
+  const { urlPrefix = defaults.urlPrefix, layout = defaults.layout, showTitle = true, showIntro = true } = options;
+  // An entry says Show or Hide for itself (titleOnPage, introOnPage); an entry that says nothing follows the site default given here.
+  const shown = (value, fallback) => value === 'show' ? true : value === 'hide' ? false : fallback;
   return { tags: [collection], contentType, layout, eleventyComputed: {
+    titleShown: data => shown(data.titleOnPage, showTitle),
+    introShown: data => shown(data.introOnPage, showIntro),
     permalink: data => data.permalink || `${urlPrefix}${data.slug || data.page.fileSlug}/`,
     description: data => entryDescription(collection, data)
   } };

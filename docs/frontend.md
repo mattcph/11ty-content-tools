@@ -224,3 +224,11 @@ Dates on the pages are shown as `4 December 2026` (with the time, `4 December 20
 ```
 
 `long` is the default. It applies to every page the templates and the `contentToolsDate` filter draw; the dates stored in the files are not changed.
+
+## Showing the title and the introduction on a page
+
+The package's entry and list pages print the title (an `<h1>`) and, on an entry's own page, its introduction. Both can be left out.
+
+- **One entry:** the form's *Title on the page* and *Introduction on the page* choices (Site default, Show, Hide) write `titleOnPage` and `introOnPage` (`show` or `hide`) into the entry. Empty is not written, so the entry follows the site default. The card on a list always shows its introduction.
+- **A whole collection:** give the collection's data file the defaults, for example `newsData({ layout: 'content-tools/news.njk', showTitle: false, showIntro: false })`. An entry's own choice wins over it.
+- **A list page:** add `titleOnPage: hide` to its front matter. Anything written in the list page's own body is printed after the heading, so a site can write its own.

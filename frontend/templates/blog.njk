@@ -11,7 +11,7 @@ layout: content-tools/page.njk
       · {{ readingMinutes }} min read (estimated)
     </p>
     {% if categories.length %}<p class="ct-meta">Categories: {{ categories | join(', ') | escape }}</p>{% endif %}
-    <p class="ct-intro">{{ (introduction or description) | escape }}</p>
+    {% if introShown != false and introOnPage != 'hide' %}<p class="ct-intro">{{ (introduction or description) | escape }}</p>{% endif %}
   </header>
   {% include 'content-tools/hero.njk' %}
   <div class="ct-prose">{{ content | safe }}</div>

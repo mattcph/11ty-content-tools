@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -87,4 +87,29 @@ test('News and Blog build pages, feeds, sitemap, reading time and related posts 
     const build=spawnSync(process.execPath,[engine,'build','--root',root],{encoding:'utf8'});assert.equal(build.status,0,build.stdout+build.stderr);
     for(let i=0;i<paths.length;i++)assert.equal(await readFile(join(root,'_site',paths[i]),'utf8'),files[i],paths[i]);
   }
+});
+
+test('an entry can hide its title or its introduction on its own page, a collection can set the default, and an empty choice is not saved', async t => {
+  const { newsData } = await import('../src/eleventy.mjs');
+  assert.equal(newsData().eleventyComputed.titleShown({}), true);
+  assert.equal(newsData({ showTitle: false, showIntro: false }).eleventyComputed.titleShown({}), false);
+  assert.equal(newsData({ showTitle: false, showIntro: false }).eleventyComputed.introShown({ introOnPage: 'show' }), true);
+  assert.equal(newsData().eleventyComputed.introShown({ introOnPage: 'hide' }), false);
+
+  const { root } = await fixture(t, { editorial: true });
+  const news = (await loadConfigs(root)).find(s => s.collection === 'news');
+  await saveRecord(news, content('plain', { titleOnPage: '', introOnPage: '' }));
+  await saveRecord(news, content('quiet', { titleOnPage: 'hide', introOnPage: 'hide' }));
+  assert.doesNotMatch(await readFile(join(root, 'src', 'news', 'plain.md'), 'utf8'), /titleOnPage|introOnPage/);
+  // The example site carries its own older copy of the templates: the package's own are what is tried here.
+  await cp(join(repo, 'frontend', 'templates'), join(root, 'src', '_includes', 'content-tools'), { recursive: true, force: true });
+  await writeFile(join(root, 'src', 'news', 'news.11tydata.js'), `import {newsData} from '11ty-content-tools/eleventy';export default newsData({layout:'content-tools/news.njk'});`);
+  await writeFile(join(root, 'eleventy.config.mjs'), `import {contentPlugin,loadConfigs} from '11ty-content-tools/eleventy';import {frontendPlugin} from '11ty-content-tools/frontend';const settings=await loadConfigs(process.cwd());export default function(c){c.addPlugin(contentPlugin,{settings});c.addPlugin(frontendPlugin,{settings});return {dir:{input:'src',output:'dist'}};}`);
+  const built = spawnSync(process.execPath, [join(repo, 'node_modules/@11ty/eleventy/cmd.cjs'), '--config=eleventy.config.mjs'], { cwd: root, encoding: 'utf8' });
+  assert.equal(built.status, 0, built.stdout + built.stderr);
+  const plain = await readFile(join(root, 'dist', 'news', 'plain', 'index.html'), 'utf8');
+  const quiet = await readFile(join(root, 'dist', 'news', 'quiet', 'index.html'), 'utf8');
+  assert.match(plain, /<h1>Title plain<\/h1>/); assert.match(plain, /class="ct-intro"/);
+  assert.doesNotMatch(quiet, /<h1>Title quiet<\/h1>/); assert.doesNotMatch(quiet, /class="ct-intro"/);
+  assert.match(quiet, /The <strong>full<\/strong> content/);
 });
