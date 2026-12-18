@@ -30,3 +30,6 @@
 :where(.ct-form) .ct-error:empty, :where(.ct-form) #date-choices:empty { display: none; }
 :where(.ct-form) [hidden] { display: none !important; }
 @media (max-width: 560px) { :where(.ct-form) .fields { grid-template-columns: minmax(0, 1fr); } :where(.ct-form) .image-row { grid-template-columns: 90px minmax(0, 1fr); } :where(.ct-form) .image-row img { width: 90px; } }
+
+:where(.ct-form) .with-toggle { position: relative; }
+:where(.ct-form) .with-toggle > .toggle { position: absolute; top: 0; right: 0; flex-direction: row-reverse; }

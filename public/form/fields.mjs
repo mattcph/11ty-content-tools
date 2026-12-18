@@ -54,9 +54,20 @@ function drawField(field, onInput) {
 
 export function renderFields(meta, $, controls, onInput) {
   const advanced = meta.productActions ? optionalDetails($) : undefined;
+  const drawn = new Map();
   for (const field of meta.fields) {
     const { label, el } = drawField(field, onInput);
     controls.set(field.key, el);
+    drawn.set(field.key, label);
+    // The box under the introduction sits on the introduction's own title row, at the right.
+    if (field.key === 'introOnPage' && drawn.has('introduction') && drawn.get('introduction').isConnected) {
+      const host = drawn.get('introduction'), wrap = document.createElement('div');
+      wrap.className = 'wide with-toggle';
+      label.classList.add('toggle');
+      host.replaceWith(wrap);
+      wrap.append(host, label);
+      continue;
+    }
     const optional = advanced && ['slug', 'date', 'timezone', 'author', 'tags', 'website'].includes(field.key);
     (optional ? advanced.querySelector('.fields') : $(`#${field.section} > .fields`)).append(label);
   }
