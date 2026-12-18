@@ -52,3 +52,23 @@ test('one form switches between Events, Basic News and Blog; News needs no event
   await page.getByRole('button',{name:'3. Images',exact:true}).click();assert.equal(await page.getByLabel('Alt text',{exact:true}).inputValue(),'News photograph');
   assert.deepEqual(errors,[]);
 });
+
+test('the link button of the Markdown editor asks for the text, title and address, and opens in a new tab if asked', {skip:!existsSync(executablePath)}, async t => {
+  const {root}=await fixture(t,{editorial:true});const server=await startServer({site:root});t.after(server.close);
+  const browser=await chromium.launch({executablePath,headless:true});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:900,height:900}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(server.url);await page.getByRole('link',{name:'Open Basic News',exact:true}).click();await page.locator('#editor').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'2. Text',exact:true}).click();
+  const area=page.locator('#field-body');await area.fill('Read the report please.');await area.evaluate(el=>{el.focus();el.setSelectionRange(9,15);});
+  await page.getByRole('button',{name:'Insert Link'}).click();
+  const form=page.locator('dialog.ct-link-dialog');await form.waitFor({state:'visible'});
+  assert.equal(await form.getByLabel('Link text').inputValue(),'report');
+  await form.getByRole('button',{name:'Insert link'}).click();
+  assert.match(await form.locator('.ct-link-error').textContent(),/address/);assert.equal(await area.inputValue(),'Read the report please.');
+  await form.getByLabel('Title').fill('The report');await form.getByLabel('URL').fill('/news/report/');await form.getByLabel('Open in a new tab').check();
+  await form.getByRole('button',{name:'Insert link'}).click();
+  await page.waitForFunction(()=>document.querySelector('#field-body').value.includes('{target=_blank}'));
+  assert.equal(await area.inputValue(),'Read the [report](/news/report/ "The report"){target=_blank} please.');
+  assert.deepEqual(errors,[]);
+});
