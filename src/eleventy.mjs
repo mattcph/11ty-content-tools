@@ -64,7 +64,7 @@ export function entryDescription(collection, data) {
 function collectionData(collection, contentType, defaults, options = {}) {
   const { urlPrefix = defaults.urlPrefix, layout = defaults.layout, showTitle = true, showIntro = true } = options;
   // The entry's own tick (introOnPage) decides whether its introduction is printed on its page; an entry with none follows the site default given here.
-  // A list page can leave its title out with titleOnPage: hide; the collection's showTitle is for its entries.
+  // titleShown is the one flag heading.njk reads: the collection's showTitle sets it for its entries, and a list page sets it in its own front matter.
   return { tags: [collection], contentType, layout, eleventyComputed: {
     titleShown: () => showTitle,
     introShown: data => typeof data.introOnPage === 'boolean' ? data.introOnPage : showIntro,

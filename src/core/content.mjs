@@ -12,7 +12,7 @@ export const metadataFields = [
 ];
 export const textFields = [
   { key: 'introduction', label: 'Introduction', type: 'textarea', section: 'text', required: true },
-  { key: 'introOnPage', label: 'Show on article page', type: 'checkbox', section: 'text' },
+  { key: 'introOnPage', label: 'Show on article page', type: 'checkbox', section: 'text', beside: 'introduction' },
   { key: 'body', label: 'Content (Markdown)', type: 'markdown', section: 'text', required: true }
 ];
 const types = new Set(['text', 'textarea', 'markdown', 'checkbox', 'datetime', 'tags', 'url', 'select', 'lines']);

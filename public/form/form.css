@@ -8,13 +8,14 @@
 :where(.ct-form) .open-row label { flex: 1; min-width: 10rem; }
 :where(.ct-form) label { display: grid; gap: .25rem; min-width: 0; }
 :where(.ct-form) input, :where(.ct-form) select, :where(.ct-form) textarea { width: 100%; min-width: 0; }
-:where(.ct-form) input[type="checkbox"], :where(.ct-form) input[type="radio"] { width: auto; }
+:where(.ct-form) input[type="radio"] { width: auto; }
 :where(.ct-form) input[type="checkbox"] { width: 1rem; height: 1rem; flex: none; margin: 0; }
 :where(.ct-form) textarea { min-height: 6rem; resize: vertical; }
 :where(.ct-form) textarea[data-markdown] { min-height: 18rem; }
 :where(.ct-form) .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 :where(.ct-form) .wide { grid-column: 1 / -1; }
-:where(.ct-form) .checkbox { display: flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 400; }
+:where(.ct-form) .checkbox-field { display: grid; gap: .25rem; align-content: center; min-width: 0; }
+:where(.ct-form) .checkbox { display: flex; align-items: center; gap: .5rem; font-size: .86rem; }
 :where(.ct-form) .markdown-editor { min-height: 18rem; }
 :where(.ct-form) .record-search { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
 :where(.ct-form) .record-search label { flex: 1; min-width: min(100%, 12rem); }
@@ -31,5 +32,7 @@
 :where(.ct-form) [hidden] { display: none !important; }
 @media (max-width: 560px) { :where(.ct-form) .fields { grid-template-columns: minmax(0, 1fr); } :where(.ct-form) .image-row { grid-template-columns: 90px minmax(0, 1fr); } :where(.ct-form) .image-row img { width: 90px; } }
 
-:where(.ct-form) .with-toggle { position: relative; }
-:where(.ct-form) .with-toggle > .toggle { position: absolute; top: 0; right: 0; flex-direction: row-reverse; }
+/* A field with a checkbox beside it: the label and the checkbox share the header row. */
+:where(.ct-form) .with-toggle { display: grid; gap: .25rem; }
+:where(.ct-form) .with-toggle .field-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+:where(.ct-form) .with-toggle .field-head .checkbox { flex-direction: row-reverse; }

@@ -229,4 +229,4 @@ Dates on the pages are shown as `4 December 2026` (with the time, `4 December 20
 
 The card on a list always shows an entry's introduction. On the entry's own page it is printed only if the entry's *Show on article page* box (under the introduction in the form, saved as `introOnPage`) is ticked. An entry saved before the box existed has none, and follows the collection's default: `newsData({ layout: 'content-tools/news.njk', showIntro: false })` (the default is `true`).
 
-The title (`<h1>`) of the tools' pages comes from `heading.njk`. A list page leaves it out with `titleOnPage: hide` in its front matter, and a collection leaves out its entries' titles with `showTitle: false` in its data file. Anything written in a list page's own body is printed after the heading, so a site can write its own.
+The title (`<h1>`) of the tools' pages comes from `heading.njk`. A list page leaves it out with `titleShown: false` in its front matter, and a collection leaves out its entries' titles with `showTitle: false` in its data file. Anything written in a list page's own body is printed after the heading, so a site can write its own.

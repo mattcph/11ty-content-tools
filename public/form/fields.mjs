@@ -13,11 +13,11 @@ function fieldControl(field, label) {
     for (const value of field.options) el.append(new Option(field.optionLabels?.[value] || value, value));
   }
   if (field.type === 'markdown' && !markdown) el.dataset.markdown = '';
-  if (multiline) label.classList.add('wide');
+  if (multiline && label) label.classList.add('wide');
   if (field.type === 'checkbox') {
     label.classList.add('checkbox');
     label.prepend(el);
-  } else if (!markdown) label.append(el);
+  } else if (!markdown && label) label.append(el);
   el.required = Boolean(field.required);
   return el;
 }
@@ -34,7 +34,8 @@ function optionalDetails($) {
   return advanced;
 }
 
-function drawField(field, onInput) {
+function drawField(field, onInput, toggleField) {
+  if (toggleField) return drawFieldWithToggle(field, toggleField, onInput);
   const markdown = field.type === 'markdown' && typeof window.OverType === 'function';
   const label = document.createElement(markdown ? 'div' : 'label');
   if (!markdown) label.textContent = field.label;
@@ -42,32 +43,58 @@ function drawField(field, onInput) {
   const message = document.createElement('small');
   message.className = 'field-error';
   message.id = `error-${field.key}`;
-  label.append(message);
+  const notes = [message];
   if (field.help) {
     const help = document.createElement('small');
     help.textContent = field.help;
-    label.append(help);
+    notes.push(help);
   }
   el.addEventListener('input', () => onInput(field, el));
+  // A checkbox is its own label (the box and its words on one row); its error and help go under that row, not in it.
+  if (field.type === 'checkbox') {
+    const block = document.createElement('div');
+    block.className = 'checkbox-field';
+    block.append(label, ...notes);
+    return { label: block, box: label, el, notes };
+  }
+  label.append(...notes);
   return { label, el };
 }
 
+// A field with a checkbox that says `beside` it: one block of a header row (the field's label, the checkbox at the right) over the text box.
+function drawFieldWithToggle(field, toggleField, onInput) {
+  const toggle = drawField(toggleField, onInput);
+  const wrap = document.createElement('div');
+  const head = document.createElement('div');
+  const title = document.createElement('label');
+  const el = fieldControl(field, null);
+  const message = document.createElement('small');
+  wrap.className = 'wide with-toggle';
+  head.className = 'field-head';
+  title.htmlFor = el.id;
+  title.textContent = field.label;
+  message.className = 'field-error';
+  message.id = `error-${field.key}`;
+  head.append(title, toggle.box);
+  wrap.append(head, el, message, ...toggle.notes);
+  el.addEventListener('input', () => onInput(field, el));
+  return { label: wrap, el, toggleEl: toggle.el };
+}
+
+// Field data from an older Content Tools does not say `beside`: the introduction's box is placed the same way.
+const besideDefaults = { introOnPage: 'introduction' };
+const besideOf = field => field.beside ?? besideDefaults[field.key];
+
 export function renderFields(meta, $, controls, onInput) {
   const advanced = meta.productActions ? optionalDetails($) : undefined;
-  const drawn = new Map();
+  const hosted = key => meta.fields.some(field => field.key === key);
+  const toggles = new Map(meta.fields.filter(field => besideOf(field) && hosted(besideOf(field))).map(field => [besideOf(field), field]));
   for (const field of meta.fields) {
-    const { label, el } = drawField(field, onInput);
+    if (toggles.get(besideOf(field)) === field) continue;
+    const toggle = toggles.get(field.key);
+    const { label, el, toggleEl } = drawField(field, onInput, toggle);
     controls.set(field.key, el);
-    drawn.set(field.key, label);
-    // The box under the introduction sits on the introduction's own title row, at the right.
-    if (field.key === 'introOnPage' && drawn.has('introduction') && drawn.get('introduction').isConnected) {
-      const host = drawn.get('introduction'), wrap = document.createElement('div');
-      wrap.className = 'wide with-toggle';
-      label.classList.add('toggle');
-      host.replaceWith(wrap);
-      wrap.append(host, label);
-      continue;
-    }
+    if (toggle) controls.set(toggle.key, toggleEl);
     const optional = advanced && ['slug', 'date', 'timezone', 'author', 'tags', 'website'].includes(field.key);
     (optional ? advanced.querySelector('.fields') : $(`#${field.section} > .fields`)).append(label);
   }

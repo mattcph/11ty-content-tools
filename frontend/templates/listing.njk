@@ -1,5 +1,6 @@
 ---
 layout: content-tools/page.njk
 ---
-{% include 'content-tools/heading.njk' %}{% if content %}<div class="ct-intro-text">{{ content | safe }}</div>{% endif %}<div class="ct-cards">{% for item in entries %}{% include 'content-tools/card.njk' %}{% else %}<p class="ct-empty">Nothing to show yet.</p>{% endfor %}</div>
+{% include 'content-tools/heading.njk' %}
+{% if content %}<div class="ct-intro-text">{{ content | safe }}</div>{% endif %}<div class="ct-cards">{% for item in entries %}{% include 'content-tools/card.njk' %}{% else %}<p class="ct-empty">Nothing to show yet.</p>{% endfor %}</div>
 {% include 'content-tools/pagination.njk' %}
