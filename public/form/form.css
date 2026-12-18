@@ -39,3 +39,8 @@
 
 /* Text that is a flex item of a row (the status line beside the Save button) carries no space of its own, whatever the page's rule for `p` says. */
 :where(.ct-form) footer > p, :where(.ct-form) nav > p, :where(.ct-form) .record-search > p { margin: 0; }
+
+/* The Content box stops at a height and scrolls inside, so it shows a scrollbar whether or not the system hides them until a scroll. */
+:where(.ct-form) .overtype-input::-webkit-scrollbar { width: 12px; }
+:where(.ct-form) .overtype-input::-webkit-scrollbar-track { background: light-dark(#f0f0f0, #2a2a2a); }
+:where(.ct-form) .overtype-input::-webkit-scrollbar-thumb { background: light-dark(#a0a0a0, #666); border-radius: 6px; border: 2px solid light-dark(#f0f0f0, #2a2a2a); }
