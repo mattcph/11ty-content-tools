@@ -4,6 +4,7 @@
 //   transport     `request(path, { body, as })`, see transport.mjs
 //   embedded      shown beside a list of entries by SCMS: no search, no choice of entry (the page opens one with `open`), and questions asked in the page
 //   inPage        ask questions in the page and not with the browser's confirm box (true when embedded)
+//   linkTool      the page's own link form for the Markdown editor: `linkTool({ selected })` answers the Markdown of a link, or null; without it the form has its own
 //   theme         'light', 'dark' or 'auto' for the Markdown editor, and themeColors over it (see setTheme)
 //   title, onClose  when embedded and `onClose` is given, the bar of the form's sections also has the name of what is open (`title`, then `setTheme`'s neighbour
 //                 `setTitle(text)`) and a Close button that calls `onClose()`: the page leaves the form's own bar to the form, so the two stay in view together
@@ -17,10 +18,12 @@ import { createRecovery } from './recovery.mjs';
 import { createRecoveryStore } from './recovery-store.mjs';
 import { createGallery } from './gallery.mjs';
 import { localNow, slugify } from './util.mjs';
+import { useLinkTool } from './markdown-editor.mjs';
 
 export function mountForm(host, options = {}) {
   const { transport, embedded = false, inPage = embedded } = options;
   host.classList.add('ct-form');
+  useLinkTool(options.linkTool);
   host.append(...new DOMParser().parseFromString(markup, 'text/html').body.childNodes);
   const $ = selector => host.querySelector(selector);
   const all = selector => host.querySelectorAll(selector);

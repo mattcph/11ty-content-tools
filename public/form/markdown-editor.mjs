@@ -1,6 +1,11 @@
 // The Markdown fields are written in an editor that shows the Markdown as it is typed (OverType, in vendor/). Its own textarea is the form's control, so what
 // is read from the field and set into it is what is saved. The toolbar has links (to a page of the site or to another site) and no image: images have their own
 // fields and are not put in the text, and an image that is pasted or dropped into it is not taken (no file upload is set).
+// A page that has a link form of its own (the desktop app has the editor's) gives it to the form as `options.linkTool`: it is asked with the words selected, and
+// answers the Markdown of the link, or null. With none, the form below is used.
+let linkTool = null;
+export function useLinkTool(tool) { linkTool = typeof tool === 'function' ? tool : null; }
+
 // The link form: its text, title and address, and whether it opens in a new tab, as the editor of a page has it. It writes the link as Markdown with the
 // same marks the editor of a page writes: [text](address "title") and {target=_blank} after it.
 let linkDialog;
@@ -56,10 +61,13 @@ export function markdownEditor(field, label) {
   // The link button, and its shortcut, ask in the form above in place of putting empty brackets into the text.
   const link = { ...b.link, action: async ({ editor }) => {
     const area = editor.textarea, from = area.selectionStart, to = area.selectionEnd;
-    const answer = await askForLink({ text: area.value.slice(from, to) }, area);
+    const selected = area.value.slice(from, to);
+    let markup = null;
+    if (linkTool) markup = await linkTool({ selected });
+    else { const answer = await askForLink({ text: selected }, area); markup = answer && linkMarkdown(answer); }
     area.focus();
-    if (!answer) return;
-    area.setRangeText(linkMarkdown(answer), from, to, 'end');
+    if (!markup) return;
+    area.setRangeText(markup, from, to, 'end');
     area.dispatchEvent(new Event('input', { bubbles: true }));
   } };
   const [editor] = new OverType(host, {
