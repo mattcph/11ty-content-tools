@@ -36,3 +36,6 @@
 :where(.ct-form) .with-toggle { display: grid; gap: .25rem; }
 :where(.ct-form) .with-toggle .field-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 :where(.ct-form) .with-toggle .field-head .checkbox { flex-direction: row-reverse; }
+
+/* Text that is a flex item of a row (the status line beside the Save button) carries no space of its own, whatever the page's rule for `p` says. */
+:where(.ct-form) footer > p, :where(.ct-form) nav > p, :where(.ct-form) .record-search > p { margin: 0; }
