@@ -7,7 +7,7 @@ export function markdownEditor(field, label) {
   const b = window.toolbarButtons;
   const [editor] = new OverType(host, {
     toolbar: true, toolbarButtons: [b.bold, b.italic, b.code, b.separator, b.link, b.separator, b.h2, b.h3, b.separator, b.bulletList, b.orderedList, b.quote],
-    autoResize: true, minHeight: '18rem', spellcheck: true,
+    autoResize: true, minHeight: '18rem', maxHeight: '70vh', spellcheck: true,
     textareaProps: { id: `field-${field.key}`, name: field.key, 'aria-labelledby': caption.id }
   });
   const area = editor.textarea, native = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
