@@ -21,7 +21,7 @@ export async function findPageLayout(site, source = 'src') {
   }
   return '';
 }
-const pageTemplate = layout => `---\nlayout: ${layout}\n---\n<link rel="stylesheet" href="/assets/content-tools/content.css">\n<div class="ct-root">{{ content | safe }}</div>\n<script src="/assets/content-tools/product-zoom.js" defer></script>\n`;
+const pageTemplate = layout => `---\nlayout: ${layout}\n---\n<link rel="stylesheet" href="/assets/content-tools/content.css">\n<div class="ct-root">{{ content | safe }}</div>\n<script src="/assets/content-tools/image-zoom.js" defer></script>\n`;
 
 // The package's own files. A site is served these as they are, and may copy any of them ("eject") to change it. An id is `templates/<name>` or `assets/<name>`.
 const targets = { templates: '_includes/content-tools', assets: 'assets/content-tools' };
@@ -47,7 +47,7 @@ async function writeManifest(root, source, files) {
 const groups = {
   events: ['event', 'events-listing'], news: ['news'], blog: ['blog'], members: ['member', 'member-card', 'members-listing'],
   products: ['products', 'product-card', 'product-listing', 'products.js'], cards: ['card', 'metadata', 'topics', 'pagination'],
-  parts: ['hero', 'gallery', 'caption', 'back', 'heading'], css: ['content.css'], scripts: ['product-zoom.js', 'search-core.js', 'products.js'], page: ['page', 'base']
+  parts: ['hero', 'gallery', 'caption', 'back', 'heading'], css: ['content.css'], scripts: ['image-zoom.js', 'search-core.js', 'products.js'], page: ['page', 'base']
 };
 export function resolveNames(names, files) {
   const ids = new Set();

@@ -36,7 +36,7 @@ layout: layouts/base.njk
 ---
 <link rel="stylesheet" href="/assets/content-tools/content.css">
 <div class="ct-root">{{ content | safe }}</div>
-<script src="/assets/content-tools/product-zoom.js" defer></script>
+<script src="/assets/content-tools/image-zoom.js" defer></script>
 ```
 
 That is the container: whatever your layout prints at `{{ content }}` is where the tools land. To use another layout, change that one line. With no layout found, the package's plain page is used and the install says so. The styles and scripts are served from `/assets/content-tools/`; the package adds them to the build itself.
@@ -203,7 +203,7 @@ The base layout loads `/assets/content-tools/content.css`. To change it, set the
 | `.ct-hero`, `.ct-gallery` | Main image and remaining gallery |
 | `.ct-cards`, `.ct-card`, `.product-card` | Responsive listing cards |
 | `.ct-pagination`, `.ct-nav` | Page navigation and section links |
-| `.product-lightbox` | Optional image zoom dialog |
+| `.image-lightbox` | Optional image zoom dialog |
 
 Brand colours are CSS custom properties such as `--ct-ink`, `--ct-muted`, `--ct-accent` and `--ct-line`. The stylesheet preserves natural article image proportions, constrains long content, and provides visible keyboard focus. The forms' `public/styles.css` is separate and does not affect the website.
 

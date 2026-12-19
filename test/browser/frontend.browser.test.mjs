@@ -29,7 +29,7 @@ test('public pages work directly without login or JavaScript; catalogue filters,
  await page.getByLabel('Status',{exact:true}).selectOption('all');await page.waitForFunction(()=>document.querySelectorAll('#product-grid .product-card').length===2);assert.match(page.url(),/keep=value/);
  await page.getByLabel('Search',{exact:true}).fill('retired');await page.waitForFunction(()=>document.querySelectorAll('#product-grid .product-card').length===1);assert.match(await page.locator('#product-grid').textContent(),/retired/);
  await page.goBack();await page.waitForFunction(()=>document.querySelectorAll('#product-grid .product-card').length===2);
- await page.goto(origin+'/products/amplifier/');await page.locator('[data-product-zoom]').first().click();await page.locator('dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');await page.locator('dialog').waitFor({state:'hidden'});
+ await page.goto(origin+'/products/amplifier/');await page.locator('[data-image-zoom]').first().click();await page.locator('dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');await page.locator('dialog').waitFor({state:'hidden'});
  if(process.env.CONTENT_TOOLS_SCREENSHOTS)await page.screenshot({path:'/tmp/content-tools-public-product.png',fullPage:true});
  await page.setViewportSize({width:360,height:900});for(const path of ['/products/amplifier/','/products/','/events/test-event/','/blog/public/','/news/public/']){await page.goto(origin+path);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path);}
  if(process.env.CONTENT_TOOLS_SCREENSHOTS)await page.screenshot({path:'/tmp/content-tools-public-mobile.png',fullPage:true});

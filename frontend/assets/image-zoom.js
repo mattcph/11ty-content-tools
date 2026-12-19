@@ -1,20 +1,20 @@
 (() => {
-  const links = document.querySelectorAll("[data-product-zoom]");
+  const links = document.querySelectorAll("[data-image-zoom], [data-product-zoom]");
   if (!links.length) return;
 
   const dialog = document.createElement("dialog");
-  dialog.className = "product-lightbox";
-  dialog.setAttribute("aria-label", "Larger product image");
+  dialog.className = "image-lightbox";
+  dialog.setAttribute("aria-label", "Larger image");
 
   const stage = document.createElement("div");
-  stage.className = "product-lightbox-stage";
+  stage.className = "image-lightbox-stage";
 
   const image = document.createElement("img");
   image.setAttribute("alt", "");
 
   const dismiss = document.createElement("button");
   dismiss.type = "button";
-  dismiss.className = "product-lightbox-dismiss";
+  dismiss.className = "image-lightbox-dismiss";
   dismiss.setAttribute("aria-label", "Close larger image");
 
   stage.append(image, dismiss);
@@ -71,7 +71,7 @@
       open(link);
     });
     figure?.addEventListener("click", (event) => {
-      if (event.target.closest("a:not([data-product-zoom])")) return;
+      if (event.target.closest("a:not([data-image-zoom]):not([data-product-zoom])")) return;
       event.preventDefault();
       open(link);
     });

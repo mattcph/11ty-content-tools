@@ -121,12 +121,12 @@
 .member-logo-page img { max-height: 10rem; margin-block-end: 1rem; }
 
 /* Product image zoom */
-.product-lightbox { border: 0; padding: 1rem; max-width: 95vw; max-height: 95vh; }
-.product-lightbox::backdrop { background: #000b; }
-.product-lightbox-stage { position: relative; }
-.product-lightbox img { display: block; max-width: 85vw; max-height: 80vh; object-fit: contain; }
-.product-lightbox-dismiss { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; background: white; border: 2px solid #203040; cursor: pointer; }
-.product-lightbox-dismiss::before { content: '\00d7'; font-size: 2rem; }
+.image-lightbox { border: 0; padding: 1rem; max-width: 95vw; max-height: 95vh; }
+.image-lightbox::backdrop { background: #000b; }
+.image-lightbox-stage { position: relative; }
+.image-lightbox img { display: block; max-width: 85vw; max-height: 80vh; object-fit: contain; }
+.image-lightbox-dismiss { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; background: white; border: 2px solid #203040; cursor: pointer; }
+.image-lightbox-dismiss::before { content: '\00d7'; font-size: 2rem; }
 
 @media (max-width: 32rem) {
   .ct-details { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
