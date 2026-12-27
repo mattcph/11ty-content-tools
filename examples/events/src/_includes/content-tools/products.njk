@@ -7,7 +7,7 @@ layout: content-tools/page.njk
 {% if website %}<p><a class="ct-button" href="{{ website | escape }}">Product website</a></p>{% endif %}
 {% if specifications.length %}<h2>Specifications</h2><dl class="ct-details">{% for spec in specifications %}<dt>{{ spec.label | escape }}</dt><dd>{{ spec.value | escape }}</dd>{% endfor %}</dl>{% endif %}
 {% if documents.length %}<h2>Documents</h2><ul>{% for document in documents %}<li><a href="{{ document.url | escape }}">{{ document.title | escape }}</a></li>{% endfor %}</ul>{% endif %}
-{% if aes70Notes %}<h2>Compatibility information</h2><p>{{ aes70Notes | escape }}</p>{% endif %}
+{% if compatibilityNotes %}<h2>Compatibility information</h2><p>{{ compatibilityNotes | escape }}</p>{% endif %}
 {% include 'content-tools/gallery.njk' %}
 {% if relatedProducts.length %}<h2>Related products</h2><ul>{% for item in collections.products %}{% if item.data.id in relatedProducts %}<li><a href="{{ item.url | escape }}">{{ item.data.title | escape }}</a></li>{% endif %}{% endfor %}</ul>{% endif %}</article>
 {% set ctKey = 'products' %}{% include 'content-tools/back.njk' %}

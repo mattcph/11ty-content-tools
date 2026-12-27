@@ -13,7 +13,7 @@ import { entries } from '../src/scms.mjs';
 
 const png = await readFile(new URL('../samples/image-1.png', import.meta.url));
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><rect width="40" height="20" fill="#06c"/></svg>';
-const member = (over = {}, images = [], heroImage = '', body = '') => ({ data: { title: 'Adamson', slug: 'adamson', draft: false, level: 'full-a', ...over }, body, images, heroImage });
+const member = (over = {}, images = [], heroImage = '', body = '') => ({ data: { title: 'Northwind', slug: 'northwind', draft: false, level: 'full-a', ...over }, body, images, heroImage });
 const upload = (clientId, name, bytes, alt = name) => ({ source: 'new', clientId, name, data: Buffer.from(bytes).toString('base64'), alt });
 const setup = async t => {
   const { root } = await fixture(t, { members: true });
@@ -32,10 +32,10 @@ test('the levels of a site are in the form, in the order its registry gives, and
 
 test('a member is saved with a logo, a short and a long description and a gallery, and has none of an article\'s fields', async t => {
   const { settings } = await setup(t);
-  const saved = await saveRecord(settings, member({ shortDescription: 'Loudspeakers.', website: 'https://adamson.example/' }, [upload('logo', 'logo.png', png, 'Adamson logo'), upload('one', 'stage.png', png, 'On stage')], 'logo', 'A **long** text.'));
-  assert.equal(saved.url, '/members/adamson/');
+  const saved = await saveRecord(settings, member({ shortDescription: 'Loudspeakers.', website: 'https://northwind.example/' }, [upload('logo', 'logo.png', png, 'Northwind logo'), upload('one', 'stage.png', png, 'On stage')], 'logo', 'A **long** text.'));
+  assert.equal(saved.url, '/members/northwind/');
   const { data } = saved;
-  assert.deepEqual([data.contentType, data.level, data.description, data.shortDescription, data.website], ['member', 'full-a', 'Loudspeakers.', 'Loudspeakers.', 'https://adamson.example/']);
+  assert.deepEqual([data.contentType, data.level, data.description, data.shortDescription, data.website], ['member', 'full-a', 'Loudspeakers.', 'Loudspeakers.', 'https://northwind.example/']);
   for (const key of ['date', 'timezone', 'author', 'introduction']) assert.equal(Object.hasOwn(data, key), false, key);
   assert.deepEqual(data.tags, ['members']);
   assert.equal(data.images.length, 2);
@@ -54,10 +54,10 @@ test('a logo may be an SVG: it is kept as the file it is, and nothing is made fr
   assert.match(logo.original, /\.svg$/);
   assert.equal(await readFile(join(root, logo.original), 'utf8'), svg);
   assert.equal(await readFile(join(root, 'src', logo.src.slice(1)), 'utf8'), svg, 'the public file is the same file');
-  assert.equal((await imageBytes(settings, 'adamson', logo.id, 'card')).toString(), svg);
-  assert.equal((await imageBytes(settings, 'adamson', logo.id)).toString(), svg);
+  assert.equal((await imageBytes(settings, 'northwind', logo.id, 'card')).toString(), svg);
+  assert.equal((await imageBytes(settings, 'northwind', logo.id)).toString(), svg);
   // Saved again with the logo as it is, it is the same logo.
-  const again = await saveRecord(settings, { ...member({}, saved.images, saved.data.heroImage), originalSlug: 'adamson', etag: saved.etag, data: { ...saved.data } });
+  const again = await saveRecord(settings, { ...member({}, saved.images, saved.data.heroImage), originalSlug: 'northwind', etag: saved.etag, data: { ...saved.data } });
   assert.equal(again.data.images[0].id, logo.id);
 });
 
@@ -107,7 +107,7 @@ test('members are grouped by level in the registry\'s order and sorted by name i
 
 test('a site builds its members in groups, with a page for each member that has something to read, and a card with no logo for a level without logos', async t => {
   const { root, settings } = await setup(t);
-  await saveRecord(settings, member({ title: 'Adamson', slug: 'adamson', shortDescription: 'Speakers.' }, [upload('logo', 'logo.png', png, 'Adamson logo'), upload('g1', 'stage.png', png, 'On stage')], 'logo', 'The long text.'));
+  await saveRecord(settings, member({ title: 'Northwind', slug: 'northwind', shortDescription: 'Speakers.' }, [upload('logo', 'logo.png', png, 'Northwind logo'), upload('g1', 'stage.png', png, 'On stage')], 'logo', 'The long text.'));
   await saveRecord(settings, member({ title: 'Acme', slug: 'acme', level: 'sustaining' }, [upload('logo', 'logo.svg', svg, 'Acme logo')], 'logo'));
   await saveRecord(settings, member({ title: 'Small Co', slug: 'small-co', level: 'member-b' }, [upload('logo', 'logo.png', png, 'Small logo')], 'logo'));
   await saveRecord(settings, member({ title: 'Watcher', slug: 'watcher', level: 'observer' }, [upload('logo', 'logo.png', png, 'Watcher logo')], 'logo'));
@@ -121,16 +121,16 @@ export default function(c){c.addPlugin(contentPlugin,{settings,feeds:false,sitem
   const headings = [...list.matchAll(/<h2 id="member-level-\d+">([^<]*)<\/h2>/g)].map(found => found[1]);
   assert.deepEqual(headings, ['Sustaining Member', 'Full Member A', 'Member B', 'Observer']);
   const card = name => list.match(new RegExp(`<article class="member-card[^"]*"[^>]*data-member-id="[^"]*"[^>]*>(?:(?!</article>).)*<h3>${name}</h3>(?:(?!</article>).)*</article>`, 's'))?.[0] ?? '';
-  assert.match(card('Adamson'), /member-card-large/);
-  assert.match(card('Adamson'), /<img src="[^"]+\.webp"/);
-  assert.match(card('Adamson'), /Read more/, 'a long description and a gallery');
+  assert.match(card('Northwind'), /member-card-large/);
+  assert.match(card('Northwind'), /<img src="[^"]+\.webp"/);
+  assert.match(card('Northwind'), /Read more/, 'a long description and a gallery');
   assert.match(card('Acme'), /<img src="[^"]+\.svg"/, 'an SVG logo is shown as an image');
   assert.doesNotMatch(card('Acme'), /Read more/, 'a logo alone is a card');
   assert.match(card('Small Co'), /member-card-small/);
   assert.match(card('Watcher'), /member-card-text-only/);
   assert.doesNotMatch(card('Watcher'), /<img/, 'a level without logos has none');
-  const page = await readFile(join(root, 'dist/members/adamson/index.html'), 'utf8');
-  assert.match(page, /<h1>Adamson<\/h1>/);
+  const page = await readFile(join(root, 'dist/members/northwind/index.html'), 'utf8');
+  assert.match(page, /<h1>Northwind<\/h1>/);
   assert.match(page, /Full Member A/);
   assert.match(page, /The long text\./);
   assert.match(page, /class="ct-gallery"/);

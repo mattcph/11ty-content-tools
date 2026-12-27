@@ -109,7 +109,7 @@ content-tools update --apply --force --site .       # replace the ones you chang
 
 ### Move a site that has its own templates onto the defaults
 
-Tested on a copy of the OCA site (its own header, hero with breadcrumbs, fonts and colours, and its own member templates). What it took:
+Tested on a copy of a real site (its own header, hero with breadcrumbs, fonts and colours, and its own member templates). What it took:
 
 1. `content-tools install --collections news,events,blog,members` (it detected `layouts/base.njk`, wrote `page.njk`, and registered the package templates in the existing `tools/editorial/plugin.mjs`).
 2. Point each tool's data file and landing page at `content-tools/…` layouts instead of the site's own, then delete the site's old copies of those layouts.
@@ -146,7 +146,7 @@ export default function(config) {
 }
 ```
 
-Use `loadConfigs(root, ['events', 'blog'])` for a subset. Disable the supplied sitemap if your site already writes `/sitemap.xml`. The frontend plugin adds the product catalogue JSON at the configured Products prefix. Do not register it if the site already supplies that endpoint; the OCA integration retains its original endpoint and templates.
+Use `loadConfigs(root, ['events', 'blog'])` for a subset. Disable the supplied sitemap if your site already writes `/sitemap.xml`. The frontend plugin adds the product catalogue JSON at the configured Products prefix. Do not register it if the site already supplies that endpoint; such a site keeps its own endpoint and templates.
 
 In each collection's directory data, select the appropriate layout. For Events:
 
@@ -209,9 +209,9 @@ Brand colours are CSS custom properties such as `--ct-ink`, `--ct-muted`, `--ct-
 
 The [Events and Blog guide](events-and-blog.md) explains the stored data and provides additional template/CSS examples. The installed templates are the reusable implementation; that guide's snippets remain optional site-owned alternatives.
 
-## OCA compatibility
+## A site with its own catalogue
 
-The original OCA site retains its detail layout, directory, cards, search scripts, image zoom, registry-derived filters, and `/oca-aes70-products/` addresses. Its catalogue plugin uses shared publication validation without registering a second `products` collection. Existing undated products remain valid.
+A site that already has a product catalogue can keep its detail layout, directory, cards, search scripts, image zoom, registry-derived filters and addresses. Its catalogue plugin uses shared publication validation without registering a second `products` collection. Existing undated products remain valid.
 
 The image build supports both numbered legacy originals and shared stable-ID galleries. Text-only edits preserve legacy image URLs and skip conversion. Changing legacy gallery order, alt text, selection or uploaded images converts that record into a managed gallery; old originals remain intact. Managed derivatives are generated during the save and are not overwritten by the legacy image builder. Unchanged legacy derivatives are reused instead of rebuilding the entire catalogue.
 

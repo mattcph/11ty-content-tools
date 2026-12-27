@@ -205,8 +205,8 @@ test('--root names the site folder as --site does', async t => {
 test('the site address is read from where sites keep it, and a stand-in is passed over', async t => {
   const read = async files => JSON.parse(await readFile(join(await site(t, files).then(async root => { await installSite(root); return root; }), 'content-tools.config.json'), 'utf8')).siteUrl;
   assert.equal(await read({ 'site.config.mjs': "export const url = 'https://www.mysite.org/';\n" }), 'https://www.mysite.org');
-  assert.equal(await read({ 'site.config.mjs': "export const name = 'OCA Alliance https://ocaalliance.com/';\n" }), 'https://ocaalliance.com', 'an address in the name is used when nothing is called url');
-  assert.equal(await read({ 'src/_data/site.js': "const url = process.env.SITE_URL || 'https://ocaalliance.com';\nexport default { name: 'x', url };\n" }), 'https://ocaalliance.com');
+  assert.equal(await read({ 'site.config.mjs': "export const name = 'Village Hall https://village-hall.net/';\n" }), 'https://village-hall.net', 'an address in the name is used when nothing is called url');
+  assert.equal(await read({ 'src/_data/site.js': "const url = process.env.SITE_URL || 'https://village-hall.net';\nexport default { name: 'x', url };\n" }), 'https://village-hall.net');
   assert.equal(await read({ 'package.json': JSON.stringify({ name: 'demo-site', homepage: 'https://demo.acme.net/docs' }) }), 'https://demo.acme.net');
   assert.equal(await read({ 'site.config.mjs': "export const url = 'http://localhost:8080';\n" }), 'https://example.test', 'localhost is not the published address, so the stand-in is used');
   const found = await site(t, { 'site.config.mjs': "export const url = 'https://www.mysite.org';\n" });

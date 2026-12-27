@@ -30,7 +30,7 @@ export function normalizeProduct(raw, body, settings, choices = {}) {
     if (!(url && ['http:', 'https:'].includes(url.protocol)) && !/^\/assets\/(?!.*(?:\.\.|[?#\\]))[^\s]+$/.test(item.url)) throw new InputError('Document URLs must use HTTP(S) or a local /assets/ path.');
   }
   if (data.relatedProducts !== undefined && (!Array.isArray(data.relatedProducts) || data.relatedProducts.some(id => typeof id !== 'string' || !id.trim()) || new Set(data.relatedProducts).size !== data.relatedProducts.length)) throw new InputError('Related products must contain distinct IDs.');
-  if (data.aes70Notes !== undefined && typeof data.aes70Notes !== 'string') throw new InputError('Compatibility information must be text.');
+  if (data.compatibilityNotes !== undefined && typeof data.compatibilityNotes !== 'string') throw new InputError('Compatibility information must be text.');
   for (const [field, registry] of [['manufacturer', 'manufacturers'], ['productType', 'productTypes'], ['status', 'statuses']]) {
     if (!Object.hasOwn(settings.lookups[registry], data[field])) throw new InputError(`Choose a registered ${field}.`);
   }

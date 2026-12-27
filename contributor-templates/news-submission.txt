@@ -1,5 +1,5 @@
 NEWS SUBMISSION
-OCA contributor form v1
+Contributor form v1
 
 Fill this in as text or print it. Keep labels. Add space or pages as needed.
 * = required for a new entry. UNKNOWN = a fact the editor must confirm.

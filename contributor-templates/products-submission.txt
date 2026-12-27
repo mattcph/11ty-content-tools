@@ -1,5 +1,5 @@
 PRODUCT SUBMISSION
-OCA contributor form v1
+Contributor form v1
 
 Fill this in as text or print it. Keep labels. Add space or pages as needed.
 * = required for a new entry. UNKNOWN = a fact the editor must confirm.
@@ -76,7 +76,7 @@ Specifications (One per line: label = value, including units.)
 
 
 
-AES70 or compatibility claims (Exact supported claim, version if known, and source URL or filename.)
+Compatibility claims (Exact supported claim, version if known, and source URL or filename.)
 [Your answer]
 
 

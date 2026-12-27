@@ -143,7 +143,7 @@ Add a site-owned `content-tools.config.json`:
 }
 ```
 
-`source` and `originals` are paths from the site root. `folder` and `media` are paths within the source folder. Each collection has the same path and field options. `collections.news` configures Basic News. Defaults use `news`, `blog`, `events` or `products` in folder names and URL prefixes. The configuration is data, never executed JavaScript. No OCA-specific names, folders or registries are built into the utility.
+`source` and `originals` are paths from the site root. `folder` and `media` are paths within the source folder. Each collection has the same path and field options. `collections.news` configures Basic News. Defaults use `news`, `blog`, `events` or `products` in folder names and URL prefixes. The configuration is data, never executed JavaScript. No names, folders or registries of one site are built into the utility.
 
 Sites may change field labels and add fields of type `text`, `textarea`, `markdown`, `checkbox`, `datetime`, `tags`, `url`, `select` or `lines`. Sections are `details` and `text`. A `select` has an `options` array of strings. Each preset's required fields retain their type and validation. Unknown existing front-matter fields survive saves.
 
@@ -230,7 +230,7 @@ The browser check uses Playwright Chromium when available, or `CHROME_PATH` poin
 - `public/`: a schema-driven form and shared image UI.
 - `examples/events/`: a standalone example; its layouts are site-owned.
 
-Events, Basic News, Blog and Products are implemented. Further News presets remain available for later slices. Existing example records and galleries remain in place. The original OCA site has an adapter for this toolkit that retains its public catalogue frontend. Its legacy wizard remains available as a fallback. Desktop-app files are unaffected.
+Events, Basic News, Blog and Products are implemented. Further News presets remain available for later slices. Existing example records and galleries remain in place. A site with its own product catalogue can keep it, through an adapter. Desktop-app files are unaffected.
 
 ## Sample drafts on an existing site
 
@@ -240,4 +240,4 @@ Agents can run `content-tools sample --site <folder> --collection news|events|bl
 
 For Products, configure `samples.products.sourceSlug` to copy a valid existing product, or explicitly configure `samples.products.data` with registered manufacturer/type/status keys on an empty example site. Registries are never silently populated with invented values. All image copies have new ownership and IDs. Samples are created only on an explicit action, never on server startup.
 
-Sites can opt into legacy date-only publication editing with collection `allowDateOnly: true`. Only existing date-only values can be retained; new values require a date and time. A collection's explicit `legacyReviewSlugs` allowlist can retain existing placeholder review pages as noindex while keeping them outside public discovery. OCA uses this for its 21 imported News records. This does not bypass draft or example exclusion and does not approve existing content.
+Sites can opt into legacy date-only publication editing with collection `allowDateOnly: true`. Only existing date-only values can be retained; new values require a date and time. A collection's explicit `legacyReviewSlugs` allowlist can retain existing placeholder review pages as noindex while keeping them outside public discovery. This suits imported News records. This does not bypass draft or example exclusion and does not approve existing content.

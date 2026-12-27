@@ -1,4 +1,4 @@
-# OCA contributor submission templates
+# Contributor submission templates
 
 Send one form per proposed entry, together with the original images and any named source documents. Use the Word file for typing or printing, or its matching plain-text version for email. Keep the labels and expand the writing space as needed. The forms are version 1.
 
