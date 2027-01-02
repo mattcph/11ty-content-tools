@@ -49,13 +49,13 @@
     "members": "node bin/content-tools.mjs members --site examples/events"
   },
   "dependencies": {
-    "@11ty/eleventy-plugin-rss": "3.1.0",
-    "acorn": "8.19.0",
-    "js-yaml": "4.3.2",
-    "sharp": "0.35.6"
+    "@11ty/eleventy-plugin-rss": "^3.1.0",
+    "acorn": "^8.19.0",
+    "js-yaml": "^4.3.3",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "@11ty/eleventy": "3.1.7",
-    "@playwright/test": "1.65.1"
+    "@11ty/eleventy": "^3.1.7",
+    "@playwright/test": "^1.65.1"
   }
 }
